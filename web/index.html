@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IronBus: QNX 8.0 PCI CAN Bus &amp; IRQ Latency Analyzer</title>
+  <meta name="description" content="Live CAN bus analyzer, ISR-to-thread wake latency monitor, and SJA1000 PeliCAN register inspector for QNX OS 8.0 dev-can-pci.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23111720' stroke='%2338bdf8' stroke-width='2'/%3E%3Ctext x='16' y='21' font-family='monospace' font-size='11' font-weight='bold' text-anchor='middle' fill='%2338bdf8'%3ECAN%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-group">
+      <div class="brand-mark" aria-hidden="true">CAN</div>
+      <div>
+        <h1 class="brand-title">IronBus Hardware Analyzer</h1>
+        <p class="brand-sub">QNX OS 8.0 PCI SJA1000 PeliCAN Driver (<code>dev-can-pci</code> &rarr; <code>/dev/can*</code>)</p>
+      </div>
+    </div>
+    <div class="topbar-controls">
+      <span id="conn-pill" class="pill offline" role="status" aria-live="polite">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="conn-pill-text">Connecting...</span>
+      </span>
+      <label class="sr-only" for="poll-interval" style="position:absolute;left:-9999px;">Polling interval</label>
+      <select id="poll-interval" class="select select-sm" aria-label="Polling interval">
+        <option value="250">Poll 250 ms</option>
+        <option value="500" selected>Poll 500 ms</option>
+        <option value="1000">Poll 1000 ms</option>
+        <option value="0">Polling Paused</option>
+      </select>
+      <button id="btn-reset-stats" class="btn btn-sm" type="button">Reset Stats</button>
+      <a class="btn btn-sm btn-primary" href="evidence.html">Offline Evidence</a>
+    </div>
+  </header>
+
+  <section id="truth-banner" class="truth-banner offline" aria-live="polite">
+    <div class="truth-text">
+      <span id="truth-title" class="truth-title">Connecting to QNX 8.0 can_gateway...</span>
+      <span id="truth-detail" class="truth-detail">Waiting for /api/status response. No simulated or fallback QNX numbers are shown while offline.</span>
+    </div>
+    <div class="truth-actions">
+      <button id="btn-retry" class="btn btn-sm" type="button">Retry Connection</button>
+      <a class="btn btn-sm btn-primary" href="evidence.html">Open evidence.html</a>
+    </div>
+  </section>
+
+  <main class="workspace">
+    <!-- PCI & QNX Hardware Telemetry Header -->
+    <section aria-label="PCI CAN Hardware Channels">
+      <div id="hw-grid" class="hw-grid">
+        <article class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">PCI Hardware Discovery</h2>
+            <span class="badge badge-warn">Waiting</span>
+          </div>
+          <div class="panel-body">
+            <p style="margin:0;color:var(--text-dim);">Start QNX 8.0 with <code>./scripts/run.sh</code> to inspect live PCI VID:DID, BDF, BAR0/BAR1 mappings, register stride, and IRQ vectors.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <div class="split-grid">
+      <!-- Left Column: Frame Stream + Frame Composer + Hardware Acceptance Filter -->
+      <div class="col-stack">
+        <!-- Dual-Channel CAN Frame Stream -->
+        <section class="panel" aria-labelledby="stream-heading">
+          <div class="panel-head">
+            <h2 id="stream-heading" class="panel-title">Dual-Channel CAN Frame Stream</h2>
+            <div class="toolbar">
+              <span id="stream-count" class="badge badge-sff">0 frames</span>
+              <select id="stream-ch-filter" class="select select-sm" aria-label="Filter stream by channel">
+                <option value="all">All Ch</option>
+                <option value="0">/dev/can0</option>
+                <option value="1">/dev/can1</option>
+              </select>
+              <select id="stream-dir-filter" class="select select-sm" aria-label="Filter stream by direction">
+                <option value="all">TX + RX</option>
+                <option value="tx">TX only</option>
+                <option value="rx">RX only</option>
+              </select>
+              <button id="btn-stream-pause" class="btn btn-sm" type="button">Pause</button>
+              <button id="btn-stream-clear" class="btn btn-sm" type="button">Clear</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="table-scroll">
+              <table class="stream-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Ch</th>
+                    <th>Dir</th>
+                    <th>Type</th>
+                    <th>CAN ID</th>
+                    <th>DLC</th>
+                    <th>Data Bytes (Hex)</th>
+                    <th>&Delta;t</th>
+                  </tr>
+                </thead>
+                <tbody id="stream-tbody">
+                  <tr>
+                    <td colspan="8" class="empty-row">No frames captured yet. Transmit a frame below or run a verification test.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Frame Composer -->
+        <section class="panel" aria-labelledby="composer-heading">
+          <div class="panel-head">
+            <h2 id="composer-heading" class="panel-title">CAN Frame Composer (POST /api/tx)</h2>
+            <span class="mono" style="font-size:11px;color:var(--text-muted);">POSIX write() &rarr; /dev/can*</span>
+          </div>
+          <div class="panel-body">
+            <form id="tx-form" class="form-row">
+              <div class="field">
+                <label for="tx-ch">Channel</label>
+                <select id="tx-ch" class="select">
+                  <option value="0">/dev/can0</option>
+                  <option value="1">/dev/can1</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="tx-id">CAN ID (Hex)</label>
+                <input id="tx-id" class="input mono" type="text" value="123" size="10" placeholder="123" required>
+              </div>
+              <div class="field" style="flex:1;min-width:170px;">
+                <label for="tx-data">Payload Hex (0-8 bytes)</label>
+                <input id="tx-data" class="input mono" type="text" value="DEADBEEF01020304" placeholder="DEADBEEF">
+              </div>
+              <div class="field">
+                <label for="tx-dlc">DLC</label>
+                <input id="tx-dlc" class="input mono" type="number" min="0" max="15" value="8" style="width:64px;">
+              </div>
+              <label class="check-row"><input id="tx-eff" type="checkbox"> EFF (29b)</label>
+              <label class="check-row"><input id="tx-rtr" type="checkbox"> RTR</label>
+              <button id="btn-tx-send" class="btn btn-primary" type="submit">Transmit</button>
+            </form>
+            <div class="preset-row">
+              <button class="btn btn-sm" type="button" data-tx-preset="sff">Preset: SFF 0x123</button>
+              <button class="btn btn-sm" type="button" data-tx-preset="eff">Preset: EFF 0x18DAF110</button>
+              <button class="btn btn-sm" type="button" data-tx-preset="rtr">Preset: RTR 0x3A5 [4]</button>
+              <button class="btn btn-sm btn-rose" type="button" data-tx-preset="bad-dlc">Probe Bad DLC=9 (EINVAL)</button>
+            </div>
+            <div id="tx-feedback" class="feedback-line" aria-live="polite">Ready to transmit via /dev/can0 write().</div>
+          </div>
+        </section>
+
+        <!-- SJA1000 Hardware Acceptance Filter -->
+        <section class="panel" aria-labelledby="filter-heading">
+          <div class="panel-head">
+            <h2 id="filter-heading" class="panel-title">SJA1000 Hardware Acceptance Filter</h2>
+            <span class="mono" style="font-size:11px;color:var(--text-muted);">DCMD_CAN_SET_FILTER &rarr; ACR/AMR</span>
+          </div>
+          <div class="panel-body">
+            <form id="filter-form" class="form-row">
+              <div class="field">
+                <label for="flt-ch">Channel</label>
+                <select id="flt-ch" class="select">
+                  <option value="0">/dev/can0</option>
+                  <option value="1" selected>/dev/can1</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="flt-code">Code (Hex)</label>
+                <input id="flt-code" class="input mono" type="text" value="120" size="9">
+              </div>
+              <div class="field">
+                <label for="flt-mask">Mask (1=match)</label>
+                <input id="flt-mask" class="input mono" type="text" value="7F0" size="9">
+              </div>
+              <div class="field">
+                <label for="flt-rtr">RTR Match</label>
+                <select id="flt-rtr" class="select">
+                  <option value="0">Any</option>
+                  <option value="1">Data Only</option>
+                  <option value="2">Remote Only</option>
+                </select>
+              </div>
+              <label class="check-row"><input id="flt-enabled" type="checkbox"> Enabled</label>
+              <label class="check-row"><input id="flt-eff" type="checkbox"> EFF</label>
+              <label class="check-row"><input id="flt-single" type="checkbox" checked> Single (AFM)</label>
+              <button id="btn-flt-apply" class="btn btn-amber" type="submit">Program Filter</button>
+            </form>
+            <div class="preset-row">
+              <button class="btn btn-sm" type="button" data-flt-preset="open">Open (Accept All)</button>
+              <button class="btn btn-sm" type="button" data-flt-preset="range120">0x120 / 0x7F0 (0x120..0x12F)</button>
+              <button class="btn btn-sm" type="button" data-flt-preset="exact123">Exact 0x123 / 0x7FF</button>
+            </div>
+            <div class="filter-bytes">
+              <div class="byte-bank">
+                <div class="byte-bank-title">
+                  <span>Hardware Acceptance Code</span>
+                  <span class="mono">ACR0..ACR3</span>
+                </div>
+                <div id="acr-cells" class="byte-cells">
+                  <div class="byte-cell"><small>ACR0</small><strong>--</strong></div>
+                  <div class="byte-cell"><small>ACR1</small><strong>--</strong></div>
+                  <div class="byte-cell"><small>ACR2</small><strong>--</strong></div>
+                  <div class="byte-cell"><small>ACR3</small><strong>--</strong></div>
+                </div>
+              </div>
+              <div class="byte-bank">
+                <div class="byte-bank-title">
+                  <span>Hardware Acceptance Mask (1=don't care)</span>
+                  <span class="mono">AMR0..AMR3</span>
+                </div>
+                <div id="amr-cells" class="byte-cells">
+                  <div class="byte-cell"><small>AMR0</small><strong>--</strong></div>
+                  <div class="byte-cell"><small>AMR1</small><strong>--</strong></div>
+                  <div class="byte-cell"><small>AMR2</small><strong>--</strong></div>
+                  <div class="byte-cell"><small>AMR3</small><strong>--</strong></div>
+                </div>
+              </div>
+            </div>
+            <div id="flt-feedback" class="feedback-line" aria-live="polite">Hardware ACR/AMR values update from active channel status.</div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Column: ISR Latency + Verification Suite + SJA1000 Register Inspector -->
+      <div class="col-stack">
+        <!-- ISR-to-Thread Wake Latency & Counters -->
+        <section class="panel" aria-labelledby="latency-heading">
+          <div class="panel-head">
+            <h2 id="latency-heading" class="panel-title">ISR-to-Thread Wake Latency (SCHED_FIFO IST)</h2>
+            <div class="toolbar">
+              <select id="lat-ch-select" class="select select-sm" aria-label="Latency channel">
+                <option value="0">/dev/can0</option>
+                <option value="1" selected>/dev/can1</option>
+              </select>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="lat-kpis">
+              <div class="lat-kpi"><span>Samples</span><strong id="lat-samples">--</strong></div>
+              <div class="lat-kpi"><span>Min</span><strong id="lat-min">--</strong></div>
+              <div class="lat-kpi"><span>p50</span><strong id="lat-p50">--</strong></div>
+              <div class="lat-kpi"><span>p95</span><strong id="lat-p95">--</strong></div>
+              <div class="lat-kpi"><span>p99</span><strong id="lat-p99">--</strong></div>
+              <div class="lat-kpi"><span>Max</span><strong id="lat-max">--</strong></div>
+            </div>
+            <div id="lat-hist" class="hist-list" aria-label="ISR wake latency histogram in microseconds"></div>
+            <div id="counters-strip" class="counters-strip"></div>
+          </div>
+        </section>
+
+        <!-- One-Click Verification Suite -->
+        <section class="panel" aria-labelledby="verify-heading">
+          <div class="panel-head">
+            <h2 id="verify-heading" class="panel-title">Driver Verification &amp; Fault Suite</h2>
+            <span class="mono" style="font-size:11px;color:var(--text-muted);">Live QNX /dev/can* proofs</span>
+          </div>
+          <div class="panel-body">
+            <div class="test-actions">
+              <button id="btn-test-burst" class="btn btn-green" type="button">Burst IRQ (50 frames)</button>
+              <button id="btn-test-filter" class="btn btn-amber" type="button">HW Filter Pass/Drop</button>
+              <button id="btn-test-invalid" class="btn" type="button">Boundary EINVAL Suite</button>
+              <button id="btn-test-busoff" class="btn btn-rose" type="button">Bus-Off + Recovery</button>
+              <button id="btn-busoff-inject" class="btn btn-sm btn-rose" type="button">Inject Bus-Off (can0)</button>
+              <button id="btn-busoff-recover" class="btn btn-sm btn-green" type="button">Recover Bus-Off (can0)</button>
+            </div>
+            <div id="receipt-list" class="receipt-list" aria-live="polite">
+              <div class="receipt">
+                <div class="receipt-head">
+                  <strong>No verification receipts yet</strong>
+                  <span class="badge badge-sff">Idle</span>
+                </div>
+                <div class="receipt-body">Trigger any test above to execute real /dev/can0 &harr; /dev/can1 hardware transfers, acceptance filter drops, EINVAL checks, or Bus-Off recovery on QNX 8.0.</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Non-Destructive SJA1000 PeliCAN Register Inspector -->
+        <section class="panel" aria-labelledby="regs-heading">
+          <div class="panel-head">
+            <h2 id="regs-heading" class="panel-title">SJA1000 PeliCAN Register Inspector (0x00..0x1F)</h2>
+            <div class="toolbar">
+              <select id="regs-ch-select" class="select select-sm" aria-label="Register channel">
+                <option value="0">/dev/can0</option>
+                <option value="1">/dev/can1</option>
+              </select>
+              <button id="btn-regs-refresh" class="btn btn-sm" type="button">Refresh</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="callout-note">
+              <strong>Non-destructive snapshot:</strong> <code>IR (0x03)</code> is intentionally skipped by <code>DCMD_CAN_GET_REGS</code> so diagnostic reads never clear pending hardware interrupt flags.
+            </div>
+            <div id="bitfield-grid" class="bitfield-grid"></div>
+            <div id="reg-matrix" class="reg-matrix"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer-bar">
+    <span>IronBus (dev-can-pci) &middot; QNX OS 8.0 PCI CAN Hardware Driver (Advantech MIOe-3680 &amp; Kvaser PCICANx)</span>
+    <span><a href="evidence.html">Offline Evidence Viewer</a></span>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

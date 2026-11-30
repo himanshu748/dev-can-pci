@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  host-tests-and-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run portable SJA1000 & CAN driver host test suite
+        run: make -C qnx test
+
+      - name: Strict warning check with clang
+        run: |
+          if command -v clang >/dev/null; then
+            make -C qnx clean
+            make -C qnx test HOST_CC=clang
+          fi
+
+      - name: Run web analyzer proxy and offline evidence tests
+        run: node scripts/test-web.mjs
+
+      - name: Verify shell script syntax
+        run: |
+          for s in scripts/*.sh; do
+            bash -n "$s"
+          done

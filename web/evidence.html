@@ -1,0 +1,884 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IronBus: Offline QNX 8.0 Verification Evidence Viewer</title>
+  <meta name="description" content="Self-contained offline verification report viewer for IronBus (dev-can-pci) QNX OS 8.0 PCI CAN hardware driver runs (verify-qnx.sh run.json).">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23111720' stroke='%2322c55e' stroke-width='2'/%3E%3Ctext x='16' y='21' font-family='monospace' font-size='10' font-weight='bold' text-anchor='middle' fill='%2322c55e'%3EEV%3C/text%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --surface: #111720;
+      --surface-2: #161f2b;
+      --surface-3: #1c2736;
+      --border: #243244;
+      --border-strong: #32455e;
+      --text: #e6edf5;
+      --text-dim: #92a4b8;
+      --text-muted: #66798f;
+      --green: #22c55e;
+      --green-dim: rgba(34, 197, 94, 0.14);
+      --cyan: #38bdf8;
+      --cyan-dim: rgba(56, 189, 248, 0.14);
+      --amber: #f59e0b;
+      --amber-dim: rgba(245, 158, 11, 0.15);
+      --rose: #f43f5e;
+      --rose-dim: rgba(244, 63, 94, 0.15);
+      --violet: #a78bfa;
+      --violet-dim: rgba(167, 139, 250, 0.15);
+      --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    a { color: var(--cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 6px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      color: var(--cyan);
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .brand h1 { margin: 0; font-size: 16px; font-weight: 700; }
+    .brand p { margin: 0; font-size: 12px; color: var(--text-dim); }
+
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-3);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--cyan); background: #243347; }
+    .btn-primary {
+      background: var(--cyan-dim);
+      border-color: rgba(56, 189, 248, 0.5);
+      color: #e0f2fe;
+    }
+
+    main {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 18px 20px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .dropzone {
+      border: 1px dashed var(--border-strong);
+      border-radius: 8px;
+      padding: 12px 16px;
+      background: var(--surface);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--text-dim);
+    }
+    .dropzone.dragover {
+      border-color: var(--cyan);
+      background: rgba(56, 189, 248, 0.08);
+      color: var(--text);
+    }
+
+    .banner {
+      border-radius: 8px;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .banner.pass { border-color: rgba(34, 197, 94, 0.45); background: linear-gradient(90deg, rgba(34, 197, 94, 0.1), var(--surface)); }
+    .banner.warn { border-color: rgba(245, 158, 11, 0.48); background: linear-gradient(90deg, rgba(245, 158, 11, 0.11), var(--surface)); }
+    .banner.fail { border-color: rgba(244, 63, 94, 0.48); background: linear-gradient(90deg, rgba(244, 63, 94, 0.11), var(--surface)); }
+
+    .banner h2 { margin: 0 0 3px; font-size: 16px; }
+    .banner p { margin: 0; font-size: 13px; color: var(--text-dim); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .badge-pass { background: var(--green-dim); color: var(--green); border: 1px solid rgba(34, 197, 94, 0.45); }
+    .badge-fail { background: var(--rose-dim); color: var(--rose); border: 1px solid rgba(244, 63, 94, 0.45); }
+    .badge-warn { background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(245, 158, 11, 0.45); }
+    .badge-info { background: var(--cyan-dim); color: var(--cyan); border: 1px solid rgba(56, 189, 248, 0.4); }
+    .badge-eff { background: var(--violet-dim); color: var(--violet); }
+    .badge-sff { background: rgba(148, 163, 184, 0.14); color: #cbd5e1; }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+    }
+    .panel-head h3 {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .panel-body { padding: 14px; }
+
+    .checks-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 10px;
+    }
+    .check-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .check-card.pass { border-left: 3px solid var(--green); }
+    .check-card.fail { border-left: 3px solid var(--rose); }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .kv-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 8px;
+    }
+    .kv {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+    .kv span {
+      display: block;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+    .kv strong {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--text);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th, td {
+      text-align: left;
+      padding: 7px 9px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+    }
+    th {
+      background: var(--surface-2);
+      color: var(--text-dim);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg);
+    }
+
+    .hist-list { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+    .hist-row {
+      display: grid;
+      grid-template-columns: 78px 1fr 56px;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    .hist-label { color: var(--text-dim); text-align: right; }
+    .hist-track {
+      height: 16px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .hist-bar {
+      height: 100%;
+      background: linear-gradient(90deg, #0ea5e9, #22c55e);
+    }
+    .hist-count { text-align: right; }
+
+    .reg-matrix {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 5px;
+      margin-top: 10px;
+    }
+    .reg-cell {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 5px 6px;
+      font-family: var(--mono);
+    }
+    .reg-cell.skip {
+      border-style: dashed;
+      border-color: rgba(245, 158, 11, 0.55);
+      background: rgba(245, 158, 11, 0.07);
+    }
+    .reg-addr {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9px;
+      color: var(--text-muted);
+    }
+    .reg-val { font-size: 13px; font-weight: 700; margin-top: 2px; }
+    .reg-cell.skip .reg-val { color: var(--amber); font-size: 11px; }
+
+    .note-box {
+      padding: 9px 12px;
+      border-radius: 6px;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      background: rgba(245, 158, 11, 0.08);
+      color: #fde68a;
+      font-size: 12px;
+      margin-bottom: 10px;
+    }
+
+    .footer {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 12px 20px 28px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+      border-top: 1px solid var(--border);
+    }
+
+    @media (max-width: 920px) {
+      .two-col { grid-template-columns: 1fr; }
+      .reg-matrix { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">EVID</div>
+      <div>
+        <h1>IronBus Offline Verification Evidence Viewer</h1>
+        <p>Self-contained judge viewer (works offline via <code>file://</code>). Load any <code>run.json</code> from <code>./scripts/verify-qnx.sh</code>.</p>
+      </div>
+    </div>
+    <div class="actions">
+      <label class="btn btn-primary" for="file-input">Load run.json</label>
+      <input id="file-input" type="file" accept=".json,application/json" style="display:none;">
+      <button id="btn-reset-embedded" class="btn" type="button">Show Embedded Data</button>
+      <a class="btn" href="index.html">Live Analyzer UI</a>
+    </div>
+  </header>
+
+  <main>
+    <div id="dropzone" class="dropzone" tabindex="0">
+      <span>Drag and drop a <code>run.json</code> file from <code>./scripts/verify-qnx.sh</code> anywhere on this bar, or click <strong>Load run.json</strong>.</span>
+      <span id="source-label" class="mono">Source: embedded-evidence</span>
+    </div>
+
+    <div id="report-root"></div>
+  </main>
+
+  <footer class="footer">
+    <span>IronBus (dev-can-pci) &middot; QNX OS 8.0 PCI CAN Hardware Driver (Advantech MIOe-3680 &amp; Kvaser PCICANx)</span>
+    <span>Embed live capture: <code>node scripts/embed-evidence.mjs run.json</code></span>
+  </footer>
+
+  <script id="embedded-evidence" type="application/json">
+{
+  "status": "pending_qnx_guest_capture",
+  "captured_utc": "2026-11-30T01:02:00Z",
+  "note": "Live QNX 8.0 QEMU guest verification (scripts/verify-qnx.sh) has not yet been captured and embedded. No QNX 8.0 guest latencies or PCI guest measurements are fabricated here. Below are the verified host unit and SJA1000 hardware-emulator test results from make -C qnx test. Run node scripts/embed-evidence.mjs <run.json> after capturing live QNX 8.0 evidence.",
+  "host_tests": {
+    "command": "make -C qnx test",
+    "compiler_flags": "-std=gnu11 -O2 -Wall -Wextra -Werror",
+    "all_passed": true,
+    "passed_count": 8,
+    "total_count": 8,
+    "cli_syntax_checked": [
+      "cansend.c",
+      "candump.c"
+    ],
+    "cases": [
+      {
+        "name": "test_bitrate_table_and_validation",
+        "passed": true,
+        "scope": "16 MHz XTAL BTR0/BTR1 mapping for 125k/250k/500k/1M and EINVAL rejection for unsupported bitrates"
+      },
+      {
+        "name": "test_boundary_frame_rejection",
+        "passed": true,
+        "scope": "EINVAL refusal for DLC > 8, SFF ID > 0x7FF, EFF ID > 0x1FFFFFFF, invalid TX flags, NULL frame"
+      },
+      {
+        "name": "test_dual_mioe3680_sff_eff_rtr_roundtrip",
+        "passed": true,
+        "scope": "Dual MIOe-3680 stride-4 SJA1000 QEMU quirk mode (RMC=0xFF) TX->IRQ->RX for SFF, EFF, and RTR frames"
+      },
+      {
+        "name": "test_hardware_acceptance_filter_sff_and_eff",
+        "passed": true,
+        "scope": "Single Filter Mode (AFM=1) ACR/AMR encoding and hardware pass/drop for 11-bit SFF and 29-bit EFF"
+      },
+      {
+        "name": "test_kvaser_s5920_irq_gating",
+        "passed": true,
+        "scope": "Kvaser PCICANx S5920 BAR0 INTCSR bit 13 (0x2000) add-on IRQ gating and stride-1 SJA1000 access"
+      },
+      {
+        "name": "test_listen_only_and_bus_off_recovery",
+        "passed": true,
+        "scope": "Listen-only EPERM TX refusal, Bus-Off ENETDOWN TX refusal, and deterministic recovery back to ERROR_ACTIVE"
+      },
+      {
+        "name": "test_ring_overflow_and_latency_percentiles",
+        "passed": true,
+        "scope": "512-frame RX ring drop counting and rolling 1024-sample min/p50/p95/p99/max + 8-bucket latency histogram"
+      },
+      {
+        "name": "test_register_dump_does_not_clear_ir",
+        "passed": true,
+        "scope": "Confirms sja1000_dump_regs() skips clear-on-read SJA_IR (0x03) so snapshots preserve pending IRQs"
+      }
+    ]
+  }
+}
+  </script>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const LAT_LABELS = [
+        '<10 us', '10-24 us', '25-49 us', '50-99 us',
+        '100-249 us', '250-499 us', '500-999 us', '>=1000 us',
+      ];
+
+      const SJA_REG_NAMES = [
+        'MOD', 'CMR', 'SR', 'IR', 'IER', 'RES5', 'BTR0', 'BTR1',
+        'OCR', 'TEST', 'RESA', 'ALC', 'ECC', 'EWLR', 'RXERR', 'TXERR',
+        'FRM', 'ID0', 'ID1', 'ID2/D0', 'ID3/D1', 'D2/D0', 'D3/D1', 'D4/D2',
+        'D5/D3', 'D6/D4', 'D7/D5', 'D6', 'D7', 'RMC', 'RBSA', 'CDR',
+      ];
+
+      const CHECK_LABELS = {
+        qnx_8_0_os: 'QNX OS 8.0 Kernel Verified',
+        dual_pci_channels: 'Dual PCI CAN Channels (/dev/can0, /dev/can1)',
+        sff_eff_rtr_tx: 'SFF + EFF + RTR Frame Transmission',
+        hardware_acceptance_filter: 'SJA1000 Hardware Acceptance Filter Drop Proof',
+        invalid_boundary_rejection: 'Driver Boundary EINVAL Rejections',
+        burst_irq_roundtrip: 'Burst TX -> PCI IRQ -> RX Zero-Loss Roundtrip',
+        bus_off_recovery: 'Bus-Off ENETDOWN Refusal + Deterministic Recovery',
+      };
+
+      const $ = (id) => document.getElementById(id);
+
+      function esc(v) {
+        return String(v ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function hex2(n) {
+        return (Number(n) & 0xff).toString(16).toUpperCase().padStart(2, '0');
+      }
+
+      function spacedHex(s) {
+        return s ? String(s).replace(/(..)(?=.)/g, '$1 ') : '';
+      }
+
+      function readEmbedded() {
+        const el = $('embedded-evidence');
+        return JSON.parse(el.textContent);
+      }
+
+      function renderHistogram(lat) {
+        if (!lat) return '<p style="color:var(--text-muted);margin:0;">No latency data present.</p>';
+        const buckets = Array.isArray(lat.buckets) ? lat.buckets : [0, 0, 0, 0, 0, 0, 0, 0];
+        const maxB = Math.max(1, ...buckets.map(Number));
+        return `
+          <div class="kv-grid">
+            <div class="kv"><span>Samples</span><strong>${esc(lat.samples)}</strong></div>
+            <div class="kv"><span>Min</span><strong>${esc(lat.min_us)} us</strong></div>
+            <div class="kv"><span>p50</span><strong>${esc(lat.p50_us)} us</strong></div>
+            <div class="kv"><span>p95</span><strong>${esc(lat.p95_us)} us</strong></div>
+            <div class="kv"><span>p99</span><strong>${esc(lat.p99_us)} us</strong></div>
+            <div class="kv"><span>Max</span><strong>${esc(lat.max_us)} us</strong></div>
+          </div>
+          <div class="hist-list">
+            ${LAT_LABELS.map((label, i) => {
+              const cnt = Number(buckets[i] || 0);
+              const pct = cnt > 0 ? Math.max(2, Math.round((cnt / maxB) * 100)) : 0;
+              return `
+                <div class="hist-row">
+                  <span class="hist-label">${label}</span>
+                  <div class="hist-track"><div class="hist-bar" style="width:${pct}%"></div></div>
+                  <span class="hist-count">${cnt}</span>
+                </div>`;
+            }).join('')}
+          </div>`;
+      }
+
+      function renderRegDump(title, dump) {
+        if (!dump || !dump.ok || !Array.isArray(dump.regs)) {
+          return `
+            <section class="panel">
+              <div class="panel-head"><h3>${esc(title)}</h3><span class="badge badge-warn">Unavailable</span></div>
+              <div class="panel-body"><p style="margin:0;color:var(--text-muted);">No register dump captured for this channel.</p></div>
+            </section>`;
+        }
+        const n = dump.named || {};
+        return `
+          <section class="panel">
+            <div class="panel-head">
+              <h3>${esc(title)}</h3>
+              <span class="mono" style="font-size:11px;color:var(--text-dim);">MOD=${esc(n.MOD)} SR=${esc(n.SR)} IER=${esc(n.IER)} BTR=${esc(n.BTR0)}/${esc(n.BTR1)} CDR=${esc(n.CDR)}</span>
+            </div>
+            <div class="panel-body">
+              <div class="note-box">
+                <code>IR (0x03)</code> is intentionally not read during <code>DCMD_CAN_GET_REGS</code> so diagnostic register snapshots never clear pending hardware interrupts.
+              </div>
+              <div class="kv-grid">
+                <div class="kv"><span>ACR0..3</span><strong>${esc((dump.acr || []).join(' '))}</strong></div>
+                <div class="kv"><span>AMR0..3</span><strong>${esc((dump.amr || []).join(' '))}</strong></div>
+                <div class="kv"><span>RXERR / TXERR</span><strong>${esc(n.RXERR)} / ${esc(n.TXERR)}</strong></div>
+                <div class="kv"><span>ECC / OCR</span><strong>${esc(n.ECC)} / ${esc(n.OCR)}</strong></div>
+              </div>
+              <div class="reg-matrix">
+                ${dump.regs.map((val, idx) => {
+                  const isIr = idx === 3;
+                  return `
+                    <div class="reg-cell ${isIr ? 'skip' : ''}">
+                      <div class="reg-addr"><span>0x${hex2(idx)}</span><span>${SJA_REG_NAMES[idx]}</span></div>
+                      <div class="reg-val">${isIr ? 'SKIP' : `0x${hex2(val)}`}</div>
+                    </div>`;
+                }).join('')}
+              </div>
+            </div>
+          </section>`;
+      }
+
+      function renderPending(data) {
+        const ht = data.host_tests || {};
+        const cases = Array.isArray(ht.cases) ? ht.cases : [];
+        return `
+          <section class="banner warn">
+            <div>
+              <h2>Pending Live QNX 8.0 Guest Capture (No QNX Metrics Fabricated)</h2>
+              <p>${esc(data.note || 'Load a real run.json produced by ./scripts/verify-qnx.sh to inspect live QNX 8.0 PCI CAN hardware results.')}</p>
+            </div>
+            <span class="badge badge-warn">PENDING QNX CAPTURE</span>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h3>Verified Host SJA1000 Hardware-Emulator Test Suite</h3>
+              <span class="badge ${ht.all_passed ? 'badge-pass' : 'badge-fail'}">${esc(ht.passed_count || 0)}/${esc(ht.total_count || 0)} PASSED</span>
+            </div>
+            <div class="panel-body">
+              <div class="kv-grid" style="margin-bottom:12px;">
+                <div class="kv"><span>Command</span><strong>${esc(ht.command || 'make -C qnx test')}</strong></div>
+                <div class="kv"><span>Compiler Flags</span><strong>${esc(ht.compiler_flags || '-std=gnu11 -O2 -Wall -Wextra -Werror')}</strong></div>
+                <div class="kv"><span>CLI Syntax Check</span><strong>${esc((ht.cli_syntax_checked || []).join(', '))}</strong></div>
+                <div class="kv"><span>Captured (UTC)</span><strong>${esc(data.captured_utc || 'n/a')}</strong></div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>Test Case</th><th>Result</th><th>Hardware / Driver Behavior Verified</th></tr>
+                  </thead>
+                  <tbody>
+                    ${cases.map((c) => `
+                      <tr>
+                        <td>${esc(c.name)}</td>
+                        <td><span class="badge ${c.passed ? 'badge-pass' : 'badge-fail'}">${c.passed ? 'PASS' : 'FAIL'}</span></td>
+                        <td style="font-family:var(--sans);color:var(--text-dim);">${esc(c.scope)}</td>
+                      </tr>`).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h3>How to Capture &amp; Embed Live QNX 8.0 Evidence</h3>
+              <span class="badge badge-info">schema_version: 1</span>
+            </div>
+            <div class="panel-body">
+              <p style="margin-top:0;color:var(--text-dim);">Once QNX 8.0 boots in stock QEMU with <code>./scripts/run.sh</code>, capture an immutable <code>run.json</code> and embed it into this standalone page:</p>
+              <pre class="mono" style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:12px;overflow:auto;margin:0;">./scripts/verify-qnx.sh run.json
+node scripts/embed-evidence.mjs run.json</pre>
+            </div>
+          </section>`;
+      }
+
+      function renderLiveEvidence(ev) {
+        const os = ev.os || {};
+        const checks = ev.checks || {};
+        const checkKeys = Object.keys(checks);
+        const passedCount = checkKeys.filter((k) => checks[k] === true).length;
+        const channels = Array.isArray(ev.channels_after) ? ev.channels_after : [];
+        const burst = ev.test_burst || {};
+        const flt = ev.test_filter || {};
+        const inv = ev.test_invalid || {};
+        const bo = ev.test_busoff || {};
+        const frames = Array.isArray(ev.sample_frames) ? ev.sample_frames : [];
+
+        return `
+          <section class="banner ${ev.all_passed ? 'pass' : 'fail'}">
+            <div>
+              <h2>QNX OS ${esc(os.release || '')} PCI CAN Hardware Verification Report</h2>
+              <p>Captured ${esc(ev.captured_utc || 'unknown')} &middot; OS: <code>${esc(os.sysname)} ${esc(os.release)} ${esc(os.machine)}</code> (${esc(os.cpus)} vCPUs) &middot; Schema v${esc(ev.schema_version)}</p>
+            </div>
+            <span class="badge ${ev.all_passed ? 'badge-pass' : 'badge-fail'}">${ev.all_passed ? `ALL ${passedCount}/${checkKeys.length} CHECKS PASSED` : `${passedCount}/${checkKeys.length} CHECKS PASSED`}</span>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h3>End-to-End Verification Checks (${passedCount}/${checkKeys.length})</h3>
+              <span class="mono" style="font-size:11px;color:var(--text-dim);">scripts/verify-qnx.sh</span>
+            </div>
+            <div class="panel-body">
+              <div class="checks-grid">
+                ${checkKeys.map((k) => {
+                  const ok = checks[k] === true;
+                  return `
+                    <div class="check-card ${ok ? 'pass' : 'fail'}">
+                      <div>
+                        <div style="font-weight:600;font-size:13px;">${esc(CHECK_LABELS[k] || k)}</div>
+                        <div class="mono" style="font-size:11px;color:var(--text-muted);">${esc(k)}</div>
+                      </div>
+                      <span class="badge ${ok ? 'badge-pass' : 'badge-fail'}">${ok ? 'PASS' : 'FAIL'}</span>
+                    </div>`;
+                }).join('')}
+              </div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h3>PCI Hardware Attachment, BAR Mapping &amp; IRQ Counters</h3>
+              <span class="badge badge-info">${channels.length} Channel(s)</span>
+            </div>
+            <div class="panel-body">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Device</th>
+                      <th>Card</th>
+                      <th>VID:DID</th>
+                      <th>BDF</th>
+                      <th>BAR Mapping</th>
+                      <th>Stride</th>
+                      <th>IRQ</th>
+                      <th>Bitrate</th>
+                      <th>State</th>
+                      <th>TX / RX</th>
+                      <th>IRQs (RX/TX)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${channels.map((ch) => {
+                      const p = ch.pci || {};
+                      const c = ch.config || {};
+                      const s = ch.stats || {};
+                      return `
+                        <tr>
+                          <td style="color:var(--cyan);font-weight:700;">${esc(ch.path)}</td>
+                          <td>${esc(ch.card)}</td>
+                          <td>${esc(p.vid)}:${esc(p.did)}</td>
+                          <td>${esc(p.bdf)}</td>
+                          <td>BAR${esc(p.bar_index)} ${esc(p.bar_type)} ${esc(p.bar_addr)} (${esc(p.bar_size)}B)</td>
+                          <td>${esc(p.reg_stride)}B</td>
+                          <td>IRQ ${esc(p.irq)}</td>
+                          <td>${esc(c.bitrate)} (${esc(c.btr0)}/${esc(c.btr1)})</td>
+                          <td>${esc(s.state)}</td>
+                          <td>${esc(s.tx_frames)} / ${esc(s.rx_frames)}</td>
+                          <td>${esc(s.irq_count)} (${esc(s.rx_irqs)}/${esc(s.tx_irqs)})</td>
+                        </tr>`;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <div class="two-col">
+            <section class="panel">
+              <div class="panel-head">
+                <h3>ISR-to-Thread Wake Latency (Burst IRQ Proof)</h3>
+                <span class="badge ${burst.ok ? 'badge-pass' : 'badge-fail'}">${burst.ok ? 'ZERO LOSS' : 'CHECK FAIL'}</span>
+              </div>
+              <div class="panel-body">
+                <div class="kv-grid" style="margin-bottom:10px;">
+                  <div class="kv"><span>Burst Sent</span><strong>${esc(burst.sent)}</strong></div>
+                  <div class="kv"><span>Burst Received</span><strong>${esc(burst.received)}</strong></div>
+                  <div class="kv"><span>Lost</span><strong>${esc(burst.lost)}</strong></div>
+                  <div class="kv"><span>Elapsed</span><strong>${esc(burst.elapsed_us)} us</strong></div>
+                  <div class="kv"><span>RX IRQ Count</span><strong>${esc(burst.rx_irq_count)}</strong></div>
+                </div>
+                ${renderHistogram(burst.rx_isr_latency || channels[1]?.stats?.isr_latency || channels[0]?.stats?.isr_latency)}
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <h3>Hardware Acceptance Filter Drop Proof</h3>
+                <span class="badge ${flt.ok ? 'badge-pass' : 'badge-fail'}">${flt.ok ? 'HW FILTER PASS' : 'FAIL'}</span>
+              </div>
+              <div class="panel-body">
+                <div class="kv-grid" style="margin-bottom:10px;">
+                  <div class="kv"><span>Filter Code / Mask</span><strong>${esc(flt.filter_code)} / ${esc(flt.filter_mask)}</strong></div>
+                  <div class="kv"><span>ACR0..3</span><strong>${esc((flt.acr || []).join(' '))}</strong></div>
+                  <div class="kv"><span>AMR0..3</span><strong>${esc((flt.amr || []).join(' '))}</strong></div>
+                  <div class="kv"><span>HW Dropped</span><strong>${esc(flt.hw_filtered_dropped)} of ${esc((flt.sent_ids || []).length)}</strong></div>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead><tr><th>Sent IDs (/dev/can0)</th><th>Expected</th><th>Received on /dev/can1</th></tr></thead>
+                    <tbody>
+                      ${(flt.sent_ids || []).map((id) => {
+                        const got = (flt.received_ids || []).includes(id);
+                        return `
+                          <tr>
+                            <td>${esc(id)}</td>
+                            <td>${got ? '<span class="badge badge-pass">ACCEPT</span>' : '<span class="badge badge-warn">HW DROP</span>'}</td>
+                            <td>${got ? 'Delivered via PCI IRQ' : 'Filtered by SJA1000 silicon'}</td>
+                          </tr>`;
+                      }).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <div class="two-col">
+            <section class="panel">
+              <div class="panel-head">
+                <h3>Driver Boundary EINVAL Rejection Proof</h3>
+                <span class="badge ${inv.ok ? 'badge-pass' : 'badge-fail'}">Delta +${esc(inv.invalid_rejected_delta)}</span>
+              </div>
+              <div class="panel-body">
+                <div class="table-wrap">
+                  <table>
+                    <thead><tr><th>Boundary Case</th><th>errno</th><th>Refused</th></tr></thead>
+                    <tbody>
+                      ${(inv.cases || []).map((c) => `
+                        <tr>
+                          <td>${esc(c.name)}</td>
+                          <td>${esc(c.errno)} (EINVAL)</td>
+                          <td><span class="badge ${c.rejected ? 'badge-pass' : 'badge-fail'}">${c.rejected ? 'REJECTED' : 'ALLOWED'}</span></td>
+                        </tr>`).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <h3>Bus-Off Injection, ENETDOWN Guard &amp; Recovery</h3>
+                <span class="badge ${bo.ok ? 'badge-pass' : 'badge-fail'}">${esc(bo.recovery_us)} us recovery</span>
+              </div>
+              <div class="panel-body">
+                <div class="kv-grid">
+                  <div class="kv"><span>TX During Bus-Off</span><strong>errno ${esc(bo.tx_during_busoff_errno)} (${bo.tx_during_busoff_refused ? 'ENETDOWN' : 'FAIL'})</strong></div>
+                  <div class="kv"><span>Recovery Time</span><strong>${esc(bo.recovery_us)} us</strong></div>
+                  <div class="kv"><span>Post-Recovery TX</span><strong>${bo.post_recovery_tx_ok ? 'OK' : 'FAIL'}</strong></div>
+                  <div class="kv"><span>Post-Recovery RX</span><strong>${esc(bo.post_recovery_rx_count)} frame(s)</strong></div>
+                  <div class="kv"><span>Final State</span><strong>${esc(bo.state)}</strong></div>
+                  <div class="kv"><span>Bus-Off Ev / Recov</span><strong>${esc(bo.bus_off_events)} / ${esc(bo.bus_off_recoveries)}</strong></div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h3>Sample Captured CAN Frames (SFF, EFF, RTR)</h3>
+              <span class="badge badge-info">${frames.length} Frame(s)</span>
+            </div>
+            <div class="panel-body">
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>#</th><th>Ch</th><th>Dir</th><th>Format</th><th>CAN ID</th><th>DLC</th><th>Data (Hex)</th></tr></thead>
+                  <tbody>
+                    ${frames.length === 0
+                      ? '<tr><td colspan="7" style="color:var(--text-muted);text-align:center;">No sample frames recorded.</td></tr>'
+                      : frames.map((f) => `
+                        <tr>
+                          <td>${esc(f.gw_seq)}</td>
+                          <td>can${esc(f.ch)}</td>
+                          <td>${esc(String(f.dir || '').toUpperCase())}</td>
+                          <td><span class="badge ${f.eff ? 'badge-eff' : 'badge-sff'}">${f.eff ? 'EFF' : 'SFF'}</span>${f.rtr ? ' <span class="badge badge-warn">RTR</span>' : ''}</td>
+                          <td style="color:var(--cyan);font-weight:700;">${esc(f.id)}</td>
+                          <td>${esc(f.dlc)}</td>
+                          <td>${f.rtr ? '&lt;RTR&gt;' : esc(spacedHex(f.data))}</td>
+                        </tr>`).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <div class="two-col">
+            ${renderRegDump('SJA1000 Register Snapshot: /dev/can0 (ch0)', ev.regs_ch0)}
+            ${renderRegDump('SJA1000 Register Snapshot: /dev/can1 (ch1)', ev.regs_ch1)}
+          </div>`;
+      }
+
+      function render(data, sourceName) {
+        $('source-label').textContent = `Source: ${sourceName}`;
+        const root = $('report-root');
+        if (!data || data.status === 'pending_qnx_guest_capture' || !data.checks) {
+          root.innerHTML = renderPending(data || {});
+        } else {
+          root.innerHTML = renderLiveEvidence(data);
+        }
+      }
+
+      function loadFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            render(parsed, file.name);
+          } catch (err) {
+            $('report-root').innerHTML = `
+              <section class="banner fail">
+                <div>
+                  <h2>Failed to parse JSON file: ${esc(file.name)}</h2>
+                  <p>${esc(err.message)}</p>
+                </div>
+                <span class="badge badge-fail">INVALID JSON</span>
+              </section>`;
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      $('file-input').addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          loadFile(e.target.files[0]);
+        }
+      });
+
+      $('btn-reset-embedded').addEventListener('click', () => {
+        render(readEmbedded(), 'embedded-evidence');
+      });
+
+      const dz = $('dropzone');
+      ['dragenter', 'dragover'].forEach((evName) => {
+        dz.addEventListener(evName, (e) => {
+          e.preventDefault();
+          dz.classList.add('dragover');
+        });
+      });
+      ['dragleave', 'drop'].forEach((evName) => {
+        dz.addEventListener(evName, (e) => {
+          e.preventDefault();
+          dz.classList.remove('dragover');
+        });
+      });
+      dz.addEventListener('drop', (e) => {
+        const f = e.dataTransfer?.files?.[0];
+        if (f) loadFile(f);
+      });
+
+      render(readEmbedded(), 'embedded-evidence');
+    })();
+  </script>
+</body>
+</html>

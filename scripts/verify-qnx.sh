@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# End-to-end verification script against a booted QNX 8.0 guest running dev-can-pci + can_gateway.
+# Captures an immutable JSON evidence artifact (default: run.json).
+set -euo pipefail
+
+GATEWAY=${GATEWAY:-http://127.0.0.1:8080}
+OUT_FILE=${1:-run.json}
+BURST_COUNT=${BURST_COUNT:-100}
+
+for cmd in curl python3; do
+  if ! command -v "$cmd" >/dev/null; then
+    echo "Required command missing: $cmd" >&2
+    exit 1
+  fi
+done
+
+echo "==> Verifying QNX 8.0 PCI CAN driver at $GATEWAY..."
+
+# 1. Reset stats for a clean measurement run
+curl -fsS -X POST "$GATEWAY/api/reset-stats?ch=all" >/dev/null
+
+# 2. Capture initial status (OS uname + PCI BDF/VID/DID/BAR/IRQ)
+STATUS_BEFORE=$(curl -fsS "$GATEWAY/api/status")
+
+# 3. Capture SJA1000 hardware registers on /dev/can0 and /dev/can1
+REGS_CH0=$(curl -fsS "$GATEWAY/api/regs?ch=0")
+REGS_CH1=$(curl -fsS "$GATEWAY/api/regs?ch=1" 2>/dev/null || echo '{"ok":false}')
+
+# 4. Single SFF + EFF + RTR round-trip frames /dev/can0 -> /dev/can1
+TX_SFF=$(curl -fsS -X POST "$GATEWAY/api/tx?ch=0&id=123&data=DEADBEEF01020304")
+TX_EFF=$(curl -fsS -X POST "$GATEWAY/api/tx?ch=0&id=18DAF110&eff=1&data=02010D00")
+TX_RTR=$(curl -fsS -X POST "$GATEWAY/api/tx?ch=0&id=3A5&rtr=1&dlc=4")
+sleep 0.2
+SAMPLE_FRAMES=$(curl -fsS "$GATEWAY/api/frames?limit=20")
+
+# 5. Hardware acceptance filter pass & drop proof
+TEST_FILTER=$(curl -fsS -X POST "$GATEWAY/api/test/filter")
+
+# 6. Malformed frame & invalid bitrate EINVAL rejection proof
+TEST_INVALID=$(curl -fsS -X POST "$GATEWAY/api/test/invalid")
+
+# 7. Burst TX -> QEMU CAN bus -> PCI IRQ -> RX latency proof
+TEST_BURST=$(curl -fsS -X POST "$GATEWAY/api/test/burst?count=${BURST_COUNT}&id=200")
+
+# 8. Bus-Off inject -> ENETDOWN refusal -> deterministic recovery -> post-recovery TX/RX proof
+TEST_BUSOFF=$(curl -fsS -X POST "$GATEWAY/api/test/busoff")
+
+# 9. Final status & latency histogram snapshot
+STATUS_AFTER=$(curl -fsS "$GATEWAY/api/status")
+
+python3 - "$OUT_FILE" <<'PY' \
+  "$STATUS_BEFORE" "$REGS_CH0" "$REGS_CH1" "$TX_SFF" "$TX_EFF" "$TX_RTR" \
+  "$SAMPLE_FRAMES" "$TEST_FILTER" "$TEST_INVALID" "$TEST_BURST" "$TEST_BUSOFF" "$STATUS_AFTER"
+import datetime, json, sys
+
+out_path = sys.argv[1]
+(
+    status_before, regs_ch0, regs_ch1, tx_sff, tx_eff, tx_rtr,
+    sample_frames, test_filter, test_invalid, test_burst, test_busoff, status_after
+) = [json.loads(x) for x in sys.argv[2:14]]
+
+checks = {
+    "qnx_8_0_os": status_after.get("os", {}).get("sysname") == "QNX"
+                  and str(status_after.get("os", {}).get("release", "")).startswith("8.0"),
+    "dual_pci_channels": status_after.get("channel_count", 0) >= 2,
+    "sff_eff_rtr_tx": all(x.get("ok") is True for x in (tx_sff, tx_eff, tx_rtr)),
+    "hardware_acceptance_filter": test_filter.get("ok") is True and test_filter.get("hw_filtered_dropped") == 2,
+    "invalid_boundary_rejection": test_invalid.get("ok") is True,
+    "burst_irq_roundtrip": test_burst.get("ok") is True and test_burst.get("lost") == 0,
+    "bus_off_recovery": test_busoff.get("ok") is True and test_busoff.get("tx_during_busoff_refused") is True,
+}
+
+evidence = {
+    "schema_version": 1,
+    "captured_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+    "all_passed": all(checks.values()),
+    "checks": checks,
+    "os": status_after.get("os"),
+    "channels_before": status_before.get("channels"),
+    "channels_after": status_after.get("channels"),
+    "regs_ch0": regs_ch0,
+    "regs_ch1": regs_ch1,
+    "sample_frames": sample_frames.get("frames", []),
+    "test_filter": test_filter,
+    "test_invalid": test_invalid,
+    "test_burst": test_burst,
+    "test_busoff": test_busoff,
+}
+
+with open(out_path, "w", encoding="utf-8") as f:
+    json.dump(evidence, f, indent=2)
+
+print(f"Evidence written to {out_path}")
+for k, v in checks.items():
+    print(f"  [{'PASS' if v else 'FAIL'}] {k}")
+
+if not evidence["all_passed"]:
+    sys.exit(1)
+PY

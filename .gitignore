@@ -1,0 +1,5 @@
+qnx/build/
+*.vmdk
+*.log
+run.json
+.DS_Store
