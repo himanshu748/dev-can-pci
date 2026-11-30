@@ -1,5 +1,7 @@
 # IronBus (`dev-can-pci`)
 
+[![CI](https://github.com/himanshu748/dev-can-pci/actions/workflows/ci.yml/badge.svg)](https://github.com/himanshu748/dev-can-pci/actions/workflows/ci.yml)
+
 **IronBus** (`dev-can-pci`) is a register-level QNX OS 8.0 PCI CAN hardware driver and `/dev/can*` POSIX resource manager for stock QEMU's built-in SJA1000 PCI CAN adapters (`mioe3680_pci` and `kvaser_pci`). It lets QNX developers exercise real PCI bus discovery, BAR I/O mapping, hardware IRQ delivery, SJA1000 acceptance filtering, and Bus-Off recovery in QEMU with zero physical boards and zero QEMU patches.
 
 > Built for the QNX Global Hackathon 2026: **Low-level Software** (primary), **Best Use of QNX-specific Technologies**, and **Best Codelab / Tutorial**.
