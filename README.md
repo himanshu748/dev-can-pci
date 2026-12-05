@@ -43,7 +43,7 @@ Note on QEMU QOM naming: `mioe3680_pci` declares QOM link properties named `canb
 | **Portable SJA1000 & Driver Core Suite** | 8 host unit and hardware-emulator tests (`qnx/test/test_pcican.c`, `qnx/test/sja1000_emu.c`) covering MIOe-3680 stride-4, Kvaser S5920 bit-13 IRQ gating, SFF/EFF/RTR round-trip, SJA1000 acceptance filters, `EINVAL`/`EPERM`/`ENETDOWN` guards, Bus-Off recovery, ring overflow, latency percentiles, and non-destructive register dumps | `make -C qnx test` | **Verified locally and in CI** (8/8 passing) |
 | **Web Analyzer & Evidence Viewer Suite** | Static file serving, path traversal blocking, `/api/*` proxy, offline 502 handling, `web/evidence.html` inline JS check, and `scripts/embed-evidence.mjs` round-trip | `node scripts/test-web.mjs` | **Verified locally and in CI** |
 | **Shell Script Syntax Check** | `scripts/build-image.sh`, `scripts/run.sh`, `scripts/verify-qnx.sh` | `bash -n scripts/*.sh` | **Verified locally and in CI** |
-| **Live QNX OS 8.0 QEMU Verification** | Native `qcc` cross-build, `mkqnximage`, stock QEMU boot with `mioe3680_pci`, 7-check `verify-qnx.sh` capture embedded into `web/evidence.html` | `./scripts/build-image.sh && ./scripts/run.sh` + `./scripts/verify-qnx.sh run.json` | **Pending remote Linux QNX SDP 8.0 run** (`web/evidence.html` currently shows `pending_qnx_guest_capture`; no guest metrics are fabricated) |
+| **Live QNX OS 8.0 QEMU Verification** | Native `qcc` cross-build, `mkqnximage`, stock QEMU boot with `mioe3680_pci`, 7-check `verify-qnx.sh` capture embedded into `web/evidence.html` | `./scripts/build-image.sh && ./scripts/run.sh` + `./scripts/verify-qnx.sh run.json` | **Verified live 7/7 on 2026-12-05** with QNX OS 8.0.0 `x86pc`, QEMU 10.0.13 (`pc-i440fx-6.2` stock machine type), `mioe3680_pci`: acceptance filter accepted exactly `0x123`/`0x12A` and dropped 2, 100/100 burst frames with 0 lost, median IRQ wake latency 339 µs, and Bus-Off recovery in 425 µs. Embedded in `web/evidence.html`. |
 
 ## Strict Driver Boundary and Refusal Semantics
 
@@ -89,7 +89,7 @@ for s in scripts/*.sh; do bash -n "$s"; done
 
 ## Build, Boot, and Verify on QNX OS 8.0
 
-Requires a Linux x86_64 host (KVM recommended), **QNX SDP 8.0**, stock `qemu-system-x86_64`, `curl`, `python3`, and Node.js 18+:
+Requires a Linux x86_64 host (KVM recommended), **QNX SDP 8.0**, stock `qemu-system-x86_64`, `curl`, `python3`, and Node.js 18+. QEMU 9+ is recommended because QEMU 8 and older mis-decode SJA1000 SFF acceptance masks. The live evidence run used QEMU 10.0.13:
 
 ```sh
 # 1. Cross-compile all 5 QNX binaries and build the QEMU image
@@ -98,10 +98,10 @@ source ~/qnx800/qnxsdp-env.sh
 
 # 2. Boot stock QEMU with Advantech MIOe-3680 (dual SJA1000 on shared bus0)
 #    Also starts the Web CAN Analyzer at http://127.0.0.1:3000
-./scripts/run.sh
+QEMU_MACHINE=pc-i440fx-6.2 ./scripts/run.sh
 
 # Optional: boot with two Kvaser PCICANx cards instead
-CAN_CARD=kvaser_pci ./scripts/run.sh
+CAN_CARD=kvaser_pci QEMU_MACHINE=pc-i440fx-6.2 ./scripts/run.sh
 ```
 
 Inside the QNX 8.0 guest console:

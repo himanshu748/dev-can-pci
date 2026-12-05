@@ -372,61 +372,863 @@
 
   <script id="embedded-evidence" type="application/json">
 {
-  "status": "pending_qnx_guest_capture",
-  "captured_utc": "2026-11-30T01:02:00Z",
-  "note": "Live QNX 8.0 QEMU guest verification (scripts/verify-qnx.sh) has not yet been captured and embedded. No QNX 8.0 guest latencies or PCI guest measurements are fabricated here. Below are the verified host unit and SJA1000 hardware-emulator test results from make -C qnx test. Run node scripts/embed-evidence.mjs <run.json> after capturing live QNX 8.0 evidence.",
-  "host_tests": {
-    "command": "make -C qnx test",
-    "compiler_flags": "-std=gnu11 -O2 -Wall -Wextra -Werror",
-    "all_passed": true,
-    "passed_count": 8,
-    "total_count": 8,
-    "cli_syntax_checked": [
-      "cansend.c",
-      "candump.c"
+  "schema_version": 1,
+  "captured_utc": "2026-12-05T16:24:31.981478+00:00",
+  "all_passed": true,
+  "checks": {
+    "qnx_8_0_os": true,
+    "dual_pci_channels": true,
+    "sff_eff_rtr_tx": true,
+    "hardware_acceptance_filter": true,
+    "invalid_boundary_rejection": true,
+    "burst_irq_roundtrip": true,
+    "bus_off_recovery": true
+  },
+  "os": {
+    "sysname": "QNX",
+    "release": "8.0.0",
+    "version": "2026/10/30-09:10:05EDT",
+    "machine": "x86pc",
+    "cpus": 4
+  },
+  "channels_before": [
+    {
+      "index": 0,
+      "path": "/dev/can0",
+      "card": "mioe3680_pci",
+      "pci": {
+        "vid": "0x13FE",
+        "did": "0xC302",
+        "bdf": "00:05.0",
+        "bus": 0,
+        "dev": 5,
+        "func": 0,
+        "channel": 0,
+        "bar_index": 0,
+        "bar_type": "IO",
+        "bar_addr": "0xC000",
+        "bar_size": 1024,
+        "reg_stride": 4,
+        "irq": 10,
+        "has_s5920": false,
+        "s5920_intcsr": "0x00000000"
+      },
+      "config": {
+        "bitrate": 500000,
+        "btr0": "0x00",
+        "btr1": "0x1C",
+        "mode": "normal",
+        "filter": {
+          "enabled": false,
+          "extended": false,
+          "single_mode": true,
+          "rtr_match": 0,
+          "code": "0x0",
+          "mask": "0x0",
+          "acr": [
+            "00",
+            "00",
+            "00",
+            "00"
+          ],
+          "amr": [
+            "FF",
+            "FF",
+            "FF",
+            "FF"
+          ]
+        }
+      },
+      "stats": {
+        "state": "error_active",
+        "tx_frames": 0,
+        "rx_frames": 0,
+        "tx_errors": 0,
+        "rx_errors": 0,
+        "rx_overruns": 0,
+        "rx_ring_drops": 0,
+        "invalid_rejected": 0,
+        "listen_only_rejected": 0,
+        "bus_off_rejected": 0,
+        "irq_count": 0,
+        "rx_irqs": 0,
+        "tx_irqs": 0,
+        "bus_off_events": 0,
+        "bus_off_recoveries": 0,
+        "rx_queue_depth": 0,
+        "hw_sr": "0x3C",
+        "hw_txerr": 0,
+        "hw_rxerr": 0,
+        "hw_ecc": "0x00",
+        "isr_latency": {
+          "samples": 0,
+          "min_us": 0,
+          "p50_us": 0,
+          "p95_us": 0,
+          "p99_us": 0,
+          "max_us": 0,
+          "last_us": 0,
+          "buckets": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "index": 1,
+      "path": "/dev/can1",
+      "card": "mioe3680_pci",
+      "pci": {
+        "vid": "0x13FE",
+        "did": "0xC302",
+        "bdf": "00:05.0",
+        "bus": 0,
+        "dev": 5,
+        "func": 0,
+        "channel": 1,
+        "bar_index": 1,
+        "bar_type": "IO",
+        "bar_addr": "0xC400",
+        "bar_size": 1024,
+        "reg_stride": 4,
+        "irq": 10,
+        "has_s5920": false,
+        "s5920_intcsr": "0x00000000"
+      },
+      "config": {
+        "bitrate": 500000,
+        "btr0": "0x00",
+        "btr1": "0x1C",
+        "mode": "normal",
+        "filter": {
+          "enabled": false,
+          "extended": false,
+          "single_mode": true,
+          "rtr_match": 0,
+          "code": "0x0",
+          "mask": "0x0",
+          "acr": [
+            "00",
+            "00",
+            "00",
+            "00"
+          ],
+          "amr": [
+            "FF",
+            "FF",
+            "FF",
+            "FF"
+          ]
+        }
+      },
+      "stats": {
+        "state": "error_active",
+        "tx_frames": 0,
+        "rx_frames": 0,
+        "tx_errors": 0,
+        "rx_errors": 0,
+        "rx_overruns": 0,
+        "rx_ring_drops": 0,
+        "invalid_rejected": 0,
+        "listen_only_rejected": 0,
+        "bus_off_rejected": 0,
+        "irq_count": 0,
+        "rx_irqs": 0,
+        "tx_irqs": 0,
+        "bus_off_events": 0,
+        "bus_off_recoveries": 0,
+        "rx_queue_depth": 0,
+        "hw_sr": "0x3C",
+        "hw_txerr": 0,
+        "hw_rxerr": 0,
+        "hw_ecc": "0x00",
+        "isr_latency": {
+          "samples": 0,
+          "min_us": 0,
+          "p50_us": 0,
+          "p95_us": 0,
+          "p99_us": 0,
+          "max_us": 0,
+          "last_us": 0,
+          "buckets": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    }
+  ],
+  "channels_after": [
+    {
+      "index": 0,
+      "path": "/dev/can0",
+      "card": "mioe3680_pci",
+      "pci": {
+        "vid": "0x13FE",
+        "did": "0xC302",
+        "bdf": "00:05.0",
+        "bus": 0,
+        "dev": 5,
+        "func": 0,
+        "channel": 0,
+        "bar_index": 0,
+        "bar_type": "IO",
+        "bar_addr": "0xC000",
+        "bar_size": 1024,
+        "reg_stride": 4,
+        "irq": 10,
+        "has_s5920": false,
+        "s5920_intcsr": "0x00000000"
+      },
+      "config": {
+        "bitrate": 500000,
+        "btr0": "0x00",
+        "btr1": "0x1C",
+        "mode": "normal",
+        "filter": {
+          "enabled": false,
+          "extended": false,
+          "single_mode": true,
+          "rtr_match": 0,
+          "code": "0x0",
+          "mask": "0x0",
+          "acr": [
+            "00",
+            "00",
+            "00",
+            "00"
+          ],
+          "amr": [
+            "FF",
+            "FF",
+            "FF",
+            "FF"
+          ]
+        }
+      },
+      "stats": {
+        "state": "error_active",
+        "tx_frames": 108,
+        "rx_frames": 0,
+        "tx_errors": 0,
+        "rx_errors": 0,
+        "rx_overruns": 0,
+        "rx_ring_drops": 0,
+        "invalid_rejected": 4,
+        "listen_only_rejected": 0,
+        "bus_off_rejected": 1,
+        "irq_count": 108,
+        "rx_irqs": 0,
+        "tx_irqs": 108,
+        "bus_off_events": 1,
+        "bus_off_recoveries": 1,
+        "rx_queue_depth": 0,
+        "hw_sr": "0x1C",
+        "hw_txerr": 0,
+        "hw_rxerr": 0,
+        "hw_ecc": "0x00",
+        "isr_latency": {
+          "samples": 108,
+          "min_us": 191,
+          "p50_us": 336,
+          "p95_us": 607,
+          "p99_us": 776,
+          "max_us": 786,
+          "last_us": 191,
+          "buckets": [
+            0,
+            0,
+            0,
+            0,
+            4,
+            91,
+            13,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "index": 1,
+      "path": "/dev/can1",
+      "card": "mioe3680_pci",
+      "pci": {
+        "vid": "0x13FE",
+        "did": "0xC302",
+        "bdf": "00:05.0",
+        "bus": 0,
+        "dev": 5,
+        "func": 0,
+        "channel": 1,
+        "bar_index": 1,
+        "bar_type": "IO",
+        "bar_addr": "0xC400",
+        "bar_size": 1024,
+        "reg_stride": 4,
+        "irq": 10,
+        "has_s5920": false,
+        "s5920_intcsr": "0x00000000"
+      },
+      "config": {
+        "bitrate": 500000,
+        "btr0": "0x00",
+        "btr1": "0x1C",
+        "mode": "normal",
+        "filter": {
+          "enabled": false,
+          "extended": false,
+          "single_mode": true,
+          "rtr_match": 0,
+          "code": "0x0",
+          "mask": "0x0",
+          "acr": [
+            "00",
+            "00",
+            "00",
+            "00"
+          ],
+          "amr": [
+            "FF",
+            "FF",
+            "FF",
+            "FF"
+          ]
+        }
+      },
+      "stats": {
+        "state": "error_active",
+        "tx_frames": 0,
+        "rx_frames": 106,
+        "tx_errors": 0,
+        "rx_errors": 0,
+        "rx_overruns": 0,
+        "rx_ring_drops": 0,
+        "invalid_rejected": 0,
+        "listen_only_rejected": 0,
+        "bus_off_rejected": 0,
+        "irq_count": 106,
+        "rx_irqs": 106,
+        "tx_irqs": 0,
+        "bus_off_events": 0,
+        "bus_off_recoveries": 0,
+        "rx_queue_depth": 0,
+        "hw_sr": "0x2C",
+        "hw_txerr": 0,
+        "hw_rxerr": 0,
+        "hw_ecc": "0x00",
+        "isr_latency": {
+          "samples": 106,
+          "min_us": 191,
+          "p50_us": 338,
+          "p95_us": 607,
+          "p99_us": 776,
+          "max_us": 786,
+          "last_us": 191,
+          "buckets": [
+            0,
+            0,
+            0,
+            0,
+            3,
+            90,
+            13,
+            0
+          ]
+        }
+      }
+    }
+  ],
+  "regs_ch0": {
+    "ok": true,
+    "ch": 0,
+    "regs": [
+      8,
+      0,
+      60,
+      0,
+      175,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      255,
+      255,
+      136
     ],
+    "named": {
+      "MOD": "0x08",
+      "SR": "0x3C",
+      "IER": "0xAF",
+      "BTR0": "0x00",
+      "BTR1": "0x1C",
+      "OCR": "0x1A",
+      "CDR": "0x88",
+      "RXERR": 0,
+      "TXERR": 0,
+      "ECC": "0x00"
+    },
+    "acr": [
+      "00",
+      "00",
+      "00",
+      "00"
+    ],
+    "amr": [
+      "FF",
+      "FF",
+      "FF",
+      "FF"
+    ]
+  },
+  "regs_ch1": {
+    "ok": true,
+    "ch": 1,
+    "regs": [
+      8,
+      0,
+      60,
+      0,
+      175,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      255,
+      255,
+      136
+    ],
+    "named": {
+      "MOD": "0x08",
+      "SR": "0x3C",
+      "IER": "0xAF",
+      "BTR0": "0x00",
+      "BTR1": "0x1C",
+      "OCR": "0x1A",
+      "CDR": "0x88",
+      "RXERR": 0,
+      "TXERR": 0,
+      "ECC": "0x00"
+    },
+    "acr": [
+      "00",
+      "00",
+      "00",
+      "00"
+    ],
+    "amr": [
+      "FF",
+      "FF",
+      "FF",
+      "FF"
+    ]
+  },
+  "sample_frames": [
+    {
+      "gw_seq": 94,
+      "ch": 1,
+      "dir": "rx",
+      "id": "0x217",
+      "id_num": 535,
+      "eff": false,
+      "rtr": false,
+      "dlc": 8,
+      "data": "5700CAFE514E5808",
+      "drv_seq": 90,
+      "timestamp_ns": 9038136341
+    },
+    {
+      "gw_seq": 95,
+      "ch": 1,
+      "dir": "rx",
+      "id": "0x218",
+      "id_num": 536,
+      "eff": false,
+      "rtr": false,
+      "dlc": 8,
+      "data": "5800CAFE514E5808",
+      "drv_seq": 91,
+      "timestamp_ns": 9040677950
+    },
+    {
+      "gw_seq": 96,
+      "ch": 1,
+      "dir": "rx",
+      "id": "0x219",
+      "id_num": 537,
+      "eff": false,
+      "rtr": false,
+      "dlc": 8,
+      "data": "5900CAFE514E5808",
+      "drv_seq": 92,
+      "timestamp_ns": 9043776917
+    },
+    {
+      "gw_seq": 97,
+      "ch": 1,
+      "dir": "rx",
+      "id": "0x21A",
+      "id_num": 538,
+      "eff": false,
+      "rtr": false,
+      "dlc": 8,
+      "data": "5A00CAFE514E5808",
+      "drv_seq": 93,
+      "timestamp_ns": 9046753753
+    },
+    {
+      "gw_seq": 98,
+      "ch": 1,
+      "dir": "rx",
+      "id": "0x21B",
+      "id_num": 539,
+      "eff": false,
+      "rtr": false,
+      "dlc": 8,
+      "data": "5B00CAFE514E5808",
+      "drv_seq": 94,
+      "timestamp_ns": 9049777664
+    },
+    {
+      "gw_seq": 99,
+      "ch": 1,
+      "dir": "rx",
+      "id": "0x21C",
+      "id_num": 540,
+      "eff": false,
+      "rtr": false,
+      "dlc": 8,
+      "data": "5C00CAFE514E5808",
+      "drv_seq": 95,
+      "timestamp_ns": 9052722720
+    },
+    {
+      "gw_seq": 100,
+      "ch": 1,
+      "dir": "rx",
+      "id": "0x21D",
+      "id_num": 541,
+      "eff": false,
+      "rtr": false,
+      "dlc": 8,
+      "data": "5D00CAFE514E5808",
+      "drv_seq": 96,
+      "timestamp_ns": 9055903477
+    },
+    {
+      "gw_seq": 101,
+      "ch": 1,
+      "dir": "rx",
+      "id": "0x21E",
+      "id_num": 542,
+      "eff": false,
+      "rtr": false,
+      "dlc": 8,
+      "data": "5E00CAFE514E5808",
+      "drv_seq": 97,
+      "timestamp_ns": 9059026438
+    },
+    {
+      "gw_seq": 102,
+      "ch": 1,
+      "dir": "rx",
+      "id": "0x21F",
+      "id_num": 543,
+      "eff": false,
+      "rtr": false,
+      "dlc": 8,
+      "data": "5F00CAFE514E5808",
+      "drv_seq": 98,
+      "timestamp_ns": 9061808328
+    },
+    {
+      "gw_seq": 103,
+      "ch": 1,
+      "dir": "rx",
+      "id": "0x220",
+      "id_num": 544,
+      "eff": false,
+      "rtr": false,
+      "dlc": 8,
+      "data": "6000CAFE514E5808",
+      "drv_seq": 99,
+      "timestamp_ns": 9064737387
+    },
+    {
+      "gw_seq": 104,
+      "ch": 1,
+      "dir": "rx",
+      "id": "0x221",
+      "id_num": 545,
+      "eff": false,
+      "rtr": false,
+      "dlc": 8,
+      "data": "6100CAFE514E5808",
+      "drv_seq": 100,
+      "timestamp_ns": 9067834570
+    },
+    {
+      "gw_seq": 105,
+      "ch": 1,
+      "dir": "rx",
+      "id": "0x222",
+      "id_num": 546,
+      "eff": false,
+      "rtr": false,
+      "dlc": 8,
+      "data": "6200CAFE514E5808",
+      "drv_seq": 101,
+      "timestamp_ns": 9070666052
+    },
+    {
+      "gw_seq": 106,
+      "ch": 1,
+      "dir": "rx",
+      "id": "0x223",
+      "id_num": 547,
+      "eff": false,
+      "rtr": false,
+      "dlc": 8,
+      "data": "6300CAFE514E5808",
+      "drv_seq": 102,
+      "timestamp_ns": 9073753599
+    },
+    {
+      "gw_seq": 107,
+      "ch": 1,
+      "dir": "rx",
+      "id": "0x334",
+      "id_num": 820,
+      "eff": false,
+      "rtr": false,
+      "dlc": 2,
+      "data": "0C0A",
+      "drv_seq": 103,
+      "timestamp_ns": 9085094178
+    },
+    {
+      "gw_seq": 108,
+      "ch": 0,
+      "dir": "tx",
+      "id": "0x123",
+      "id_num": 291,
+      "eff": false,
+      "rtr": false,
+      "dlc": 8,
+      "data": "DEADBEEF01020304",
+      "drv_seq": 0,
+      "timestamp_ns": 9092508579
+    },
+    {
+      "gw_seq": 109,
+      "ch": 1,
+      "dir": "rx",
+      "id": "0x123",
+      "id_num": 291,
+      "eff": false,
+      "rtr": false,
+      "dlc": 8,
+      "data": "DEADBEEF01020304",
+      "drv_seq": 104,
+      "timestamp_ns": 9093454025
+    },
+    {
+      "gw_seq": 110,
+      "ch": 0,
+      "dir": "tx",
+      "id": "0x18DAF110",
+      "id_num": 417001744,
+      "eff": true,
+      "rtr": false,
+      "dlc": 4,
+      "data": "02010D00",
+      "drv_seq": 0,
+      "timestamp_ns": 9099297061
+    },
+    {
+      "gw_seq": 111,
+      "ch": 1,
+      "dir": "rx",
+      "id": "0x18DAF110",
+      "id_num": 417001744,
+      "eff": true,
+      "rtr": false,
+      "dlc": 4,
+      "data": "02010D00",
+      "drv_seq": 105,
+      "timestamp_ns": 9100134599
+    },
+    {
+      "gw_seq": 112,
+      "ch": 0,
+      "dir": "tx",
+      "id": "0x3A5",
+      "id_num": 933,
+      "eff": false,
+      "rtr": true,
+      "dlc": 4,
+      "data": "00000000",
+      "drv_seq": 0,
+      "timestamp_ns": 9105755015
+    },
+    {
+      "gw_seq": 113,
+      "ch": 1,
+      "dir": "rx",
+      "id": "0x3A5",
+      "id_num": 933,
+      "eff": false,
+      "rtr": true,
+      "dlc": 4,
+      "data": "00000000",
+      "drv_seq": 106,
+      "timestamp_ns": 9106393905
+    }
+  ],
+  "test_filter": {
+    "ok": true,
+    "filter_code": "0x120",
+    "filter_mask": "0x7F0",
+    "acr": [
+      "24",
+      "00",
+      "00",
+      "00"
+    ],
+    "amr": [
+      "01",
+      "FF",
+      "FF",
+      "FF"
+    ],
+    "sent_ids": [
+      "0x123",
+      "0x456",
+      "0x12A",
+      "0x700"
+    ],
+    "received_count": 2,
+    "hw_filtered_dropped": 2,
+    "received_ids": [
+      "0x123",
+      "0x12A"
+    ]
+  },
+  "test_invalid": {
+    "ok": true,
     "cases": [
       {
-        "name": "test_bitrate_table_and_validation",
-        "passed": true,
-        "scope": "16 MHz XTAL BTR0/BTR1 mapping for 125k/250k/500k/1M and EINVAL rejection for unsupported bitrates"
+        "name": "dlc_gt_8",
+        "errno": 22,
+        "rejected": true
       },
       {
-        "name": "test_boundary_frame_rejection",
-        "passed": true,
-        "scope": "EINVAL refusal for DLC > 8, SFF ID > 0x7FF, EFF ID > 0x1FFFFFFF, invalid TX flags, NULL frame"
+        "name": "sff_id_gt_7ff",
+        "errno": 22,
+        "rejected": true
       },
       {
-        "name": "test_dual_mioe3680_sff_eff_rtr_roundtrip",
-        "passed": true,
-        "scope": "Dual MIOe-3680 stride-4 SJA1000 QEMU quirk mode (RMC=0xFF) TX->IRQ->RX for SFF, EFF, and RTR frames"
+        "name": "eff_id_gt_1fffffff",
+        "errno": 22,
+        "rejected": true
       },
       {
-        "name": "test_hardware_acceptance_filter_sff_and_eff",
-        "passed": true,
-        "scope": "Single Filter Mode (AFM=1) ACR/AMR encoding and hardware pass/drop for 11-bit SFF and 29-bit EFF"
-      },
-      {
-        "name": "test_kvaser_s5920_irq_gating",
-        "passed": true,
-        "scope": "Kvaser PCICANx S5920 BAR0 INTCSR bit 13 (0x2000) add-on IRQ gating and stride-1 SJA1000 access"
-      },
-      {
-        "name": "test_listen_only_and_bus_off_recovery",
-        "passed": true,
-        "scope": "Listen-only EPERM TX refusal, Bus-Off ENETDOWN TX refusal, and deterministic recovery back to ERROR_ACTIVE"
-      },
-      {
-        "name": "test_ring_overflow_and_latency_percentiles",
-        "passed": true,
-        "scope": "512-frame RX ring drop counting and rolling 1024-sample min/p50/p95/p99/max + 8-bucket latency histogram"
-      },
-      {
-        "name": "test_register_dump_does_not_clear_ir",
-        "passed": true,
-        "scope": "Confirms sja1000_dump_regs() skips clear-on-read SJA_IR (0x03) so snapshots preserve pending IRQs"
+        "name": "invalid_bitrate_33333",
+        "errno": 22,
+        "rejected": true
       }
-    ]
+    ],
+    "invalid_rejected_delta": 4
+  },
+  "test_burst": {
+    "ok": true,
+    "sent": 100,
+    "received": 100,
+    "lost": 0,
+    "elapsed_us": 302575,
+    "rx_irq_count": 102,
+    "rx_isr_latency": {
+      "samples": 102,
+      "min_us": 249,
+      "p50_us": 339,
+      "p95_us": 607,
+      "p99_us": 776,
+      "max_us": 786,
+      "last_us": 317,
+      "buckets": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        88,
+        13,
+        0
+      ]
+    }
+  },
+  "test_busoff": {
+    "ok": true,
+    "tx_during_busoff_errno": 250,
+    "tx_during_busoff_refused": true,
+    "recovery_us": 425,
+    "post_recovery_tx_ok": true,
+    "post_recovery_rx_count": 1,
+    "state": "error_active",
+    "bus_off_events": 1,
+    "bus_off_recoveries": 1
   }
 }
   </script>

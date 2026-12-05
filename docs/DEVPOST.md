@@ -35,7 +35,7 @@ IronBus (`dev-can-pci`) ships a complete hardware-driver stack for QNX OS 8.0 x8
 
 - **QNX Version, Target, and Toolchain:** QNX OS 8.0 (`QNX SDP 8.0`), target `x86_64` in stock `qemu-system-x86_64`, compiled with `qcc -Vgcc_ntox86_64` (`-lpci`, `-lsocket`) and packaged with `mkqnximage`.
 - **Native QNX 8.0 APIs Exercised in `qnx/dev_can_pci.c`:** `pci_device_find()`, `pci_device_attach()` with `pci_attachFlags_EXCLUSIVE_OWNER`, `pci_device_read_ba()`, `pci_device_read_irq()`, `pci_device_read_cmd()`, `pci_device_write_cmd()`, `ThreadCtl(_NTO_TCTL_IO_LEVEL, ...)`, `mmap_device_io()`, `mmap_device_memory()`, `InterruptAttachEvent()`, `SIGEV_PULSE_INIT()`, `ChannelCreate(_NTO_CHF_PRIVATE)`, `ConnectAttach()`, `MsgReceivePulse()`, `InterruptUnmask()`, `resmgr_attach()`, `iofunc_*`, `iofunc_notify_trigger()`, `MsgReply()`, and `devctl()`.
-- **Current Verification Status:** All 8 host SJA1000 hardware-emulator tests (`make -C qnx test`), all web proxy and offline evidence checks (`node scripts/test-web.mjs`), and all shell syntax checks (`bash -n scripts/*.sh`) pass locally and in GitHub Actions. Live QNX OS 8.0 QEMU execution (`scripts/build-image.sh`, `scripts/run.sh`, `scripts/verify-qnx.sh run.json`) is **pending live QNX 8.0 QEMU guest run**; no guest metrics are fabricated in the repo or in `web/evidence.html`.
+- **Current Verification Status:** All 8 host SJA1000 hardware-emulator tests (`make -C qnx test`), all web proxy and offline evidence checks (`node scripts/test-web.mjs`), and all shell syntax checks (`bash -n scripts/*.sh`) pass locally and in GitHub Actions. Live QNX OS 8.0 QEMU execution (`scripts/build-image.sh`, `scripts/run.sh`, `scripts/verify-qnx.sh run.json`) is **verified 7/7** in `web/evidence.html`: QNX 8.0.0 `x86pc`, QEMU 10.0.13 (`pc-i440fx-6.2` stock machine type), exact acceptance-filter pass/drop, 100/100 burst frames with zero loss, median IRQ wake latency 339 µs, and Bus-Off recovery in 425 µs.
 
 ## Judge evidence
 
@@ -44,7 +44,7 @@ IronBus (`dev-can-pci`) ships a complete hardware-driver stack for QNX OS 8.0 x8
 | `make -C qnx test` (`qnx/test/test_pcican.c`) | Bitrate validation, boundary `EINVAL` rejections, dual MIOe-3680 SFF/EFF/RTR round-trip (stride 4), SJA1000 SFF/EFF acceptance filters, Kvaser S5920 bit-13 IRQ gating, listen-only `EPERM` + Bus-Off `ENETDOWN` recovery, RX ring overflow + latency percentiles, non-destructive register dump (`SJA_IR` untouched). | **Verified** on host (8/8 passing) and in `.github/workflows/ci.yml` (`cc` + `clang`, `-Wall -Wextra -Werror`). |
 | `node scripts/test-web.mjs` | Static serving, `.mjs`/traversal protection, `/api/*` proxy, HTTP 400 `EINVAL` passthrough, offline HTTP 502 handling, `web/evidence.html` JS validity, and `scripts/embed-evidence.mjs` round-trip. | **Verified** on host and in `.github/workflows/ci.yml`. |
 | `docs/codelab-qnx-pci-driver.md` | Standalone 8-step tutorial covering stock QEMU PCI CAN hardware, `pci-tool`, `<pci/pci.h>`, BAR mapping, `InterruptAttachEvent` + `SCHED_FIFO` IST, `resmgr_attach`, host testing, and live verification. | **Verified** against exact driver source and ABI. |
-| `web/evidence.html` + `run.json` | Live QNX OS 8.0 `uname`, PCI `0x13FE:0xC302` BAR/IRQ discovery, SFF/EFF/RTR transfer, hardware acceptance filter drops, 4 `EINVAL` rejections, 100-frame burst IRQ round-trip with wake latency percentiles, and Bus-Off `ENETDOWN` refusal + recovery. | **Pending live QNX 8.0 QEMU capture.** Live QNX SDP 8.0 Linux QEMU run pending; `web/evidence.html` honestly reports `pending_qnx_guest_capture` until embedded. |
+| `web/evidence.html` + `run.json` | Live QNX OS 8.0 `uname`, PCI `0x13FE:0xC302` BAR/IRQ discovery, SFF/EFF/RTR transfer, hardware acceptance filter drops, 4 `EINVAL` rejections, 100-frame burst IRQ round-trip with wake latency percentiles, and Bus-Off `ENETDOWN` refusal + recovery. | **Verified live 7/7 on 2026-12-05** with QNX SDP 8.0 on Linux x86_64; `web/evidence.html` embeds the immutable capture. |
 
 ## Challenges
 
@@ -58,15 +58,18 @@ Every real hardware catch below was verified directly against upstream QEMU `hw/
 - **Destructive `SJA_IR` reads:** Reading `SJA_IR` (`0x03`) clears latched hardware interrupt flags. `DCMD_CAN_GET_REGS` deliberately skips `0x03` so diagnostic dumps never swallow an interrupt.
 - **Shared level-triggered PCI INTx:** On `mioe3680_pci`, both SJA1000 chips share one PCI INTx line. The `SCHED_FIFO` IST drains both channels' `SJA_IR` and RX FIFOs before calling `InterruptUnmask()` to prevent interrupt storms.
 
+- **QEMU SFF acceptance-mask erratum (fixed in QEMU 9):** QEMU 8 and older decode the second SFF acceptance-mask byte with `amr[1] << 5` instead of the hardware-correct `amr[1] >> 5`, making even exact-ID filters impossible to express correctly. IronBus keeps the datasheet-correct register encoding and uses QEMU 10.0.13 for live filtering proof.
+- **QEMU RTR RX FIFO length erratum through 10.2:** Release branches through QEMU 10.2 store RTR payload bytes in the SJA1000 RX FIFO but release only header bytes, skewing `rxbuf_start` relative to `rx_ptr`. Upstream master now fixes the store length; `scripts/verify-qnx.sh` intentionally runs the RTR proof last so this emulator erratum cannot contaminate filter/burst evidence.
+- **QEMU 10 default-machine compatibility:** QEMU 10 booted QNX but the forwarded guest gateway did not answer on the default `pc-i440fx-10.0` machine. The same stock QEMU 10 build works with the versioned stock `pc-i440fx-6.2` machine type, now exposed as `QEMU_MACHINE` in `scripts/run.sh`.
+
 ## Accomplishments
 
 - Built a real register-level QNX OS 8.0 PCI hardware driver, resource manager, CLI suite, HTTP telemetry bridge, web analyzer, offline evidence viewer, and 8-step codelab with zero external runtime dependencies and zero QEMU patches.
 - Separated hardware-independent SJA1000 PeliCAN register logic from QNX PCI/IRQ plumbing so contributors can verify every register quirk and refusal path in milliseconds via `make -C qnx test` before booting QNX.
-- Enforced honest evidence separation: the web UI shows an explicit offline banner rather than fake numbers, and `web/evidence.html` displays a pending state until a real QNX 8.0 `run.json` is embedded.
+- Enforced honest evidence separation and then completed the real capture: the web UI shows an explicit offline banner rather than fake numbers, while `web/evidence.html` now embeds the verified live QNX 8.0 `run.json`.
 
 ## What's next
 
-- Complete the live QNX OS 8.0 QEMU verification capture on Linux with QNX SDP 8.0 (`./scripts/verify-qnx.sh run.json`) and embed it into `web/evidence.html` (pending live QNX 8.0 QEMU guest run).
 - Add optional CAN-FD PCI controller support (`ctucanfd_pci` in stock QEMU) alongside SJA1000 PeliCAN.
 - Add SocketCAN-style replay/pcap import to `cansend` and the web analyzer.
 
@@ -78,8 +81,8 @@ Every real hardware catch below was verified directly against upstream QEMU `hw/
 
 - **Public Repository:** https://github.com/himanshu748/dev-can-pci
 - **Codelab:** https://github.com/himanshu748/dev-can-pci/blob/main/docs/codelab-qnx-pci-driver.md
-- **Offline Evidence Report:** https://github.com/himanshu748/dev-can-pci/blob/main/web/evidence.html (Pending live QNX 8.0 QEMU capture)
-- **Demo Video (YouTube, < 3 min):** Pending YouTube upload after live QNX 8.0 recording
+- **Offline Evidence Report:** https://github.com/himanshu748/dev-can-pci/blob/main/web/evidence.html (Verified live QNX 8.0 capture, 7/7 checks)
+- **Demo Video (YouTube, < 3 min):** Pending YouTube upload; live QNX 8.0 evidence capture is complete
 
 ## Video chapters
 
