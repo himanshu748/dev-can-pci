@@ -82,14 +82,13 @@ Every real hardware catch below was verified directly against upstream QEMU `hw/
 - **Public Repository:** https://github.com/himanshu748/dev-can-pci
 - **Codelab:** https://github.com/himanshu748/dev-can-pci/blob/main/docs/codelab-qnx-pci-driver.md
 - **Offline Evidence Report:** https://github.com/himanshu748/dev-can-pci/blob/main/web/evidence.html (Verified live QNX 8.0 capture, 7/7 checks)
-- **Demo Video (YouTube, < 3 min):** Pending YouTube upload; live QNX 8.0 evidence capture is complete
+- **Demo Video (YouTube, 1:02):** https://youtu.be/pHiZ1Pk3DxY
 
 ## Video chapters
 
 | Time | What is shown |
 |---|---|
-| 0:00 - 0:20 | Stock QEMU `mioe3680_pci` boot command, QNX 8.0 `uname -a`, and `pci-tool` showing BAR0/BAR1 and IRQ for `0x13FE:0xC302`. |
-| 0:20 - 0:55 | `dev-can-pci` exposing `/dev/can0` and `/dev/can1`, `cansend`/`candump` SFF/EFF/RTR round-trip over PCI interrupts, and `canstat` ISR counts and wake latency. |
-| 0:55 - 1:40 | Web CAN Analyzer (`localhost:3000`): live frame stream, 100-frame burst IRQ latency histogram, and non-destructive SJA1000 register inspector (`IR 0x03` skipped). |
-| 1:40 - 2:20 | Hardware acceptance filter dropping non-matching IDs, `DLC=9` `EINVAL` refusal, and Bus-Off `ENETDOWN` refusal with clean recovery. |
-| 2:20 - 2:45 | `./scripts/verify-qnx.sh run.json`, `web/evidence.html` offline evidence report, and `docs/codelab-qnx-pci-driver.md` walkthrough callout. |
+| 0:00 - 0:12 | Live terminal evidence of QNX OS 8.0.0 `x86pc`, two `/dev/can*` channels, `mioe3680_pci` `0x13FE:0xC302`, BAR0/BAR1, and IRQ assignment. |
+| 0:12 - 0:35 | Fresh `./scripts/verify-qnx.sh /tmp/ironbus-video-run.json` execution with all seven checks passing. |
+| 0:35 - 0:46 | Exact result summary: acceptance filter `0x123`/`0x12A` passed and two frames dropped; burst 100/100 with zero loss; malformed-input rejection; Bus-Off recovery. |
+| 0:46 - 1:02 | Offline `web/evidence.html` report showing the embedded immutable capture, PCI/BAR/IRQ table, filter proof, IRQ latency evidence, and all 7/7 checks. |

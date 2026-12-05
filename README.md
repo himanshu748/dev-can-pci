@@ -129,6 +129,7 @@ Open `web/evidence.html` directly in any browser (including offline via `file://
 - **Codelab (Best Codelab / Tutorial):** [Write a Real QNX 8.0 PCI Hardware Driver in QEMU (No Physical Board Required)](docs/codelab-qnx-pci-driver.md)
 - **Driver ABI & Hardware Map:** [docs/driver-api.md](docs/driver-api.md)
 - **Offline Evidence Viewer:** [web/evidence.html](web/evidence.html)
+- **Demo Video (YouTube, 1:02):** https://youtu.be/pHiZ1Pk3DxY
 - **Devpost Draft & Demo Script:** [docs/DEVPOST.md](docs/DEVPOST.md) and [docs/VIDEO_SHOTLIST.md](docs/VIDEO_SHOTLIST.md)
 
 ## License
