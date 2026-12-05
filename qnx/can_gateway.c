@@ -583,8 +583,10 @@ static void handle_test_burst(int fd, const char *q)
         if (write(g_ch_fds[0], &fr, sizeof fr) == (ssize_t)sizeof fr) {
             sent++;
         }
-        /* Brief pace so QEMU's 64-byte SJA1000 RX FIFO drains smoothly per IRQ */
-        if ((i % 4) == 3) sleep_us(500u);
+        /* QEMU delivers each frame synchronously, without CAN bit-time pacing.
+         * Give the guest IST time to drain the 64-byte SJA1000 RX FIFO; 2 ms
+         * is still several times the wire time of one 500 kbit/s frame. */
+        sleep_us(2000u);
     }
 
     int received = wait_rx_frames(1, before_seq, sent, 2000, NULL, 0);

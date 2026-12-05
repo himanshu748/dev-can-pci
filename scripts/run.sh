@@ -13,6 +13,8 @@ GATEWAY_PORT=${GATEWAY_PORT:-8080}
 GATEWAY="http://127.0.0.1:${GATEWAY_PORT}"
 CAN_CARD=${CAN_CARD:-mioe3680_pci} # mioe3680_pci (dual-port) or kvaser_pci (single/dual card)
 HEADLESS=${HEADLESS:-0}
+QEMU_BIN=${QEMU_BIN:-qemu-system-x86_64}
+QEMU_MACHINE=${QEMU_MACHINE:-}
 
 if [[ ! $BOOT_TIMEOUT =~ ^[1-9][0-9]{0,3}$ ]]; then
   echo "QNX_BOOT_TIMEOUT must be a whole number from 1 to 9999 (seconds)" >&2
@@ -22,7 +24,7 @@ if [[ ! -f $IMAGE || ! -r $IMAGE ]]; then
   echo "Cannot read QNX image at $IMAGE. Build it first with scripts/build-image.sh." >&2
   exit 1
 fi
-for cmd in qemu-system-x86_64 curl; do
+for cmd in "$QEMU_BIN" curl; do
   if ! command -v "$cmd" >/dev/null; then
     echo "Required host command missing: $cmd" >&2
     exit 1
@@ -83,8 +85,12 @@ if [[ -w /dev/kvm ]]; then
 fi
 
 mkdir -p "$(dirname "$CONSOLE")"
+MACHINE_ARGS=()
+if [[ -n $QEMU_MACHINE ]]; then
+  MACHINE_ARGS=(-machine "$QEMU_MACHINE")
+fi
 echo "Booting QNX 8.0 in stock QEMU with CAN_CARD=${CAN_CARD} (console: $CONSOLE)"
-qemu-system-x86_64 "${KVM[@]}" -smp "${CPUS:-4}" -m 1G -nographic \
+"$QEMU_BIN" "${MACHINE_ARGS[@]}" "${KVM[@]}" -smp "${CPUS:-4}" -m 1G -nographic \
   -drive file="$IMAGE",if=ide,id=drv0 \
   -netdev "user,id=net0,hostfwd=tcp:127.0.0.1:${GATEWAY_PORT}-:8080" \
   -device virtio-net-pci,netdev=net0 \

@@ -26,24 +26,27 @@ STATUS_BEFORE=$(curl -fsS "$GATEWAY/api/status")
 REGS_CH0=$(curl -fsS "$GATEWAY/api/regs?ch=0")
 REGS_CH1=$(curl -fsS "$GATEWAY/api/regs?ch=1" 2>/dev/null || echo '{"ok":false}')
 
-# 4. Single SFF + EFF + RTR round-trip frames /dev/can0 -> /dev/can1
+# 4. Hardware acceptance filter pass & drop proof. Run this before the RTR
+# sample: QEMU releases through 10.2 store RTR payload bytes in the RX FIFO but
+# release only the header bytes, permanently skewing rxbuf_start/rx_ptr. That
+# emulator erratum is orthogonal to the driver, so RTR is intentionally last.
+TEST_FILTER=$(curl -fsS -X POST "$GATEWAY/api/test/filter")
+
+# 5. Malformed frame & invalid bitrate EINVAL rejection proof
+TEST_INVALID=$(curl -fsS -X POST "$GATEWAY/api/test/invalid")
+
+# 6. Burst TX -> QEMU CAN bus -> PCI IRQ -> RX latency proof
+TEST_BURST=$(curl -fsS -X POST "$GATEWAY/api/test/burst?count=${BURST_COUNT}&id=200")
+
+# 7. Bus-Off inject -> ENETDOWN refusal -> deterministic recovery -> post-recovery TX/RX proof
+TEST_BUSOFF=$(curl -fsS -X POST "$GATEWAY/api/test/busoff")
+
+# 8. Single SFF + EFF + RTR round-trip frames /dev/can0 -> /dev/can1
 TX_SFF=$(curl -fsS -X POST "$GATEWAY/api/tx?ch=0&id=123&data=DEADBEEF01020304")
 TX_EFF=$(curl -fsS -X POST "$GATEWAY/api/tx?ch=0&id=18DAF110&eff=1&data=02010D00")
 TX_RTR=$(curl -fsS -X POST "$GATEWAY/api/tx?ch=0&id=3A5&rtr=1&dlc=4")
 sleep 0.2
 SAMPLE_FRAMES=$(curl -fsS "$GATEWAY/api/frames?limit=20")
-
-# 5. Hardware acceptance filter pass & drop proof
-TEST_FILTER=$(curl -fsS -X POST "$GATEWAY/api/test/filter")
-
-# 6. Malformed frame & invalid bitrate EINVAL rejection proof
-TEST_INVALID=$(curl -fsS -X POST "$GATEWAY/api/test/invalid")
-
-# 7. Burst TX -> QEMU CAN bus -> PCI IRQ -> RX latency proof
-TEST_BURST=$(curl -fsS -X POST "$GATEWAY/api/test/burst?count=${BURST_COUNT}&id=200")
-
-# 8. Bus-Off inject -> ENETDOWN refusal -> deterministic recovery -> post-recovery TX/RX proof
-TEST_BUSOFF=$(curl -fsS -X POST "$GATEWAY/api/test/busoff")
 
 # 9. Final status & latency histogram snapshot
 STATUS_AFTER=$(curl -fsS "$GATEWAY/api/status")
