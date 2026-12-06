@@ -115,7 +115,7 @@ pci-tool -vvv
 /system/pcican/cansend /dev/can0 3A5#R4
 ```
 
-From the host while QNX 8.0 is running, capture an immutable `run.json` and embed it into `web/evidence.html`:
+From the host while QNX 8.0 is running, capture a new `run.json` and embed it into `web/evidence.html`. The verifier refuses an existing output path, requires the full requested burst to arrive, and checks fresh SFF, EFF, and RTR receives on `/dev/can1`:
 
 ```sh
 ./scripts/verify-qnx.sh run.json
