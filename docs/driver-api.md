@@ -162,8 +162,9 @@ All responses include `Content-Type: application/json`, `Access-Control-Allow-Or
   ```bash
   ./scripts/run.sh
   ```
-- **Automated live QNX 8.0 verification -> immutable `run.json`:**
+- **Automated live QNX 8.0 verification -> new `run.json` (existing files are not overwritten):**
   ```bash
   ./scripts/verify-qnx.sh run.json
   ```
+  `BURST_COUNT` defaults to 100 and accepts 1–200; the burst only passes when all requested frames were sent and received. The `sff_eff_rtr_tx` key retains its schema 1 name but now also requires a matching fresh RX frame on `/dev/can1` for each TX. The archived report predates these checks.
   `run.json` top-level keys: `schema_version`, `captured_utc`, `all_passed`, `checks` (`qnx_8_0_os`, `dual_pci_channels`, `sff_eff_rtr_tx`, `hardware_acceptance_filter`, `invalid_boundary_rejection`, `burst_irq_roundtrip`, `bus_off_recovery`), `os`, `channels_before`, `channels_after`, `regs_ch0`, `regs_ch1`, `sample_frames`, `test_filter`, `test_invalid`, `test_burst`, `test_busoff`.

@@ -16,7 +16,7 @@ import { createAnalyzerServer } from '../web/server.mjs';
 const execFileAsync = promisify(execFile);
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
-function createMockGateway() {
+function createMockGateway({ verify = false, omitRxId, staleRxId, zeroBurst = false, expectedBurstCount } = {}) {
   let seq = 1;
   const frames = [
     {
@@ -69,7 +69,7 @@ function createMockGateway() {
       return sendJson(res, 200, {
         ok: true,
         uptime_ms: 4200,
-        os: { sysname: 'MockTestOS', release: '0.0', version: 'test', machine: 'x86_64', cpus: 4 },
+        os: { sysname: verify ? 'QNX' : 'MockTestOS', release: verify ? '8.0.0' : '0.0', version: 'test', machine: 'x86_64', cpus: 4 },
         channel_count: 2,
         channels: [0, 1].map((idx) => ({
           index: idx,
@@ -138,6 +138,7 @@ function createMockGateway() {
     if (req.method === 'GET' && p === '/api/frames') {
       const since = Number(q.get('since') || 0);
       const out = frames.filter((f) => f.gw_seq > since);
+      if (verify && q.get('limit') === '1') return sendJson(res, 200, { ok: true, latest_seq: seq, frames: out.slice(-1) });
       return sendJson(res, 200, { ok: true, latest_seq: seq, frames: out });
     }
 
@@ -171,7 +172,7 @@ function createMockGateway() {
     }
 
     if (req.method === 'POST' && p === '/api/tx') {
-      const dlc = Number(q.get('dlc') ?? 0);
+      const dlc = Number(q.get('dlc') ?? (q.get('data') || '').length / 2);
       if (dlc > 8) {
         return sendJson(res, 400, {
           ok: false,
@@ -195,6 +196,10 @@ function createMockGateway() {
         drv_seq: seq,
         timestamp_ns: seq * 1000000,
       });
+      if (verify && idNum !== omitRxId) {
+        const gwSeq = idNum === staleRxId ? 1 : ++seq;
+        frames.push({ ...frames.at(-1), gw_seq: gwSeq, ch: 1, dir: 'rx' });
+      }
       return sendJson(res, 200, {
         ok: true,
         ch: Number(q.get('ch') || 0),
@@ -223,11 +228,14 @@ function createMockGateway() {
     }
 
     if (req.method === 'POST' && p === '/api/test/burst') {
+      if (expectedBurstCount !== undefined && q.get('count') !== expectedBurstCount) {
+        return sendJson(res, 400, { ok: false, error: 'unexpected burst count' });
+      }
       const count = Number(q.get('count') || 50);
       return sendJson(res, 200, {
         ok: true,
-        sent: count,
-        received: count,
+        sent: zeroBurst ? 0 : count,
+        received: zeroBurst ? 0 : count,
         lost: 0,
         elapsed_us: 3200,
         rx_irq_count: count,
@@ -311,6 +319,41 @@ async function listen(server) {
 
 async function close(server) {
   await new Promise((resolveClose) => server.close(resolveClose));
+}
+
+async function testLiveVerifier() {
+  const dir = await mkdtemp(join(tmpdir(), 'ironbus-verify-'));
+  try {
+    async function verify(name, options, failedCheck, burstCount = '4') {
+      const gw = createMockGateway({ verify: true, ...options });
+      const port = await listen(gw);
+      const out = join(dir, `${name}.json`);
+      const run = () => execFileAsync('bash', [join(ROOT, 'scripts/verify-qnx.sh'), out], {
+        env: { ...process.env, GATEWAY: `http://127.0.0.1:${port}`, BURST_COUNT: burstCount },
+      });
+      try {
+        if (failedCheck) {
+          await assert.rejects(run, (err) => err.code === 1 && err.stdout.includes(`[FAIL] ${failedCheck}`));
+        } else {
+          await run();
+        }
+        const saved = await readFile(out, 'utf8');
+        assert.equal(JSON.parse(saved).all_passed, !failedCheck);
+        await assert.rejects(run, (err) => err.code === 1 && err.stderr.includes('Evidence output already exists'));
+        assert.equal(await readFile(out, 'utf8'), saved);
+      } finally {
+        await close(gw);
+      }
+    }
+
+    await verify('valid', {});
+    await verify('zero-padded', { expectedBurstCount: '50' }, undefined, '050');
+    await verify('zero-burst', { zeroBurst: true }, 'burst_irq_roundtrip');
+    await verify('missing-rx', { omitRxId: 0x3A5 }, 'sff_eff_rtr_tx');
+    await verify('stale-rx', { staleRxId: 0x18DAF110 }, 'sff_eff_rtr_tx');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 }
 
 async function testEvidenceInlineSyntaxAndEmbed() {
@@ -469,6 +512,9 @@ async function run() {
     // 6. Evidence HTML inline script + embed-evidence.mjs
     await testEvidenceInlineSyntaxAndEmbed();
     console.log('  [PASS] web/evidence.html inline JS and scripts/embed-evidence.mjs verified');
+
+    await testLiveVerifier();
+    console.log('  [PASS] QNX verifier requires fresh RX, nonzero complete bursts, and a new output path (mock gateway)');
 
     console.log('ALL WEB VERIFICATION CHECKS PASSED');
   } finally {

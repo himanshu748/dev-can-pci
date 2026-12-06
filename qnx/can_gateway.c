@@ -602,7 +602,7 @@ static void handle_test_burst(int fd, const char *q)
     size_t off = (size_t)snprintf(b, sizeof b,
         "{\"ok\":%s,\"sent\":%d,\"received\":%d,\"lost\":%d,\"elapsed_us\":%llu,"
         "\"rx_irq_count\":%llu,\"rx_isr_latency\":",
-        (received >= sent) ? "true" : "false",
+        (sent == count && received == sent) ? "true" : "false",
         sent, received, (sent > received) ? (sent - received) : 0,
         (unsigned long long)elapsed_us, (unsigned long long)st1.irq_count);
     off = append_latency_json(b, sizeof b, off, &st1.isr_latency);

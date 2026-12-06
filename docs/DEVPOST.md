@@ -4,7 +4,7 @@
 
 **Primary Category:** Low-level Software
 
-**Bonus Prizes:** Best Use of QNX-specific Technologies, Best Codelab / Tutorial
+**Bonus Prizes:** Best Use of QNX-specific Technologies, Best Codelab / Tutorial. Use the [codelab URL](https://github.com/himanshu748/dev-can-pci/blob/main/docs/codelab-qnx-pci-driver.md) in the designated submission field.
 
 ---
 
@@ -26,6 +26,8 @@ IronBus (`dev-can-pci`) ships a complete hardware-driver stack for QNX OS 8.0 x8
 
 ## How we built it
 
+During the November 2–December 15, 2026 submission period, the [November 30 implementation](https://github.com/himanshu748/dev-can-pci/commit/c4d1889) added the PCI driver, SJA1000 core, web analyzer, codelab, and host emulator. The [December 5 capture](https://github.com/himanshu748/dev-can-pci/commit/24ead7a) records the MIOe-3680 run on QNX 8.0.
+
 - **Portable SJA1000 PeliCAN Core (`qnx/sja1000.c`, `qnx/can_ring.c`):** Isolates register sequencing, 16 MHz BTR0/BTR1 timing tables, SJA1000 single/dual acceptance filter bit-packing, 512-frame RX ring buffering, and 1,024-sample / 8-bucket ISR latency statistics behind a 2-function `read_reg`/`write_reg` hardware ops interface.
 - **Native QNX OS 8.0 Driver Shim (`qnx/dev_can_pci.c`):** Wires the portable core to `<pci/pci.h>` (`-lpci`), `ThreadCtl(_NTO_TCTL_IO_LEVEL, ...)`, `mmap_device_io()`/`mmap_device_memory()`, `<hw/inout.h>` (`in8`/`out8`/`in32`/`out32`), `InterruptAttachEvent()` (`SIGEV_PULSE` to a `SCHED_FIFO` priority-55 Interrupt Service Thread + `InterruptUnmask()`), and `resmgr_attach()`/`iofunc_*`.
 - **Host SJA1000 Hardware Emulator (`qnx/test/sja1000_emu.c`, `qnx/test/test_pcican.c`):** Models dual MIOe-3680 stride-4 register banks, Kvaser S5920 bit-13 IRQ gating, and QEMU's `SJA_RMC == 0xFF` behavior so 8 end-to-end register tests run in seconds on macOS, Linux, and GitHub Actions (`make -C qnx test`, compiled with `-Wall -Wextra -Werror` under both `cc` and `clang`).
@@ -35,9 +37,16 @@ IronBus (`dev-can-pci`) ships a complete hardware-driver stack for QNX OS 8.0 x8
 
 - **QNX Version, Target, and Toolchain:** QNX OS 8.0 (`QNX SDP 8.0`), target `x86_64` in stock `qemu-system-x86_64`, compiled with `qcc -Vgcc_ntox86_64` (`-lpci`, `-lsocket`) and packaged with `mkqnximage`.
 - **Native QNX 8.0 APIs Exercised in `qnx/dev_can_pci.c`:** `pci_device_find()`, `pci_device_attach()` with `pci_attachFlags_EXCLUSIVE_OWNER`, `pci_device_read_ba()`, `pci_device_read_irq()`, `pci_device_read_cmd()`, `pci_device_write_cmd()`, `ThreadCtl(_NTO_TCTL_IO_LEVEL, ...)`, `mmap_device_io()`, `mmap_device_memory()`, `InterruptAttachEvent()`, `SIGEV_PULSE_INIT()`, `ChannelCreate(_NTO_CHF_PRIVATE)`, `ConnectAttach()`, `MsgReceivePulse()`, `InterruptUnmask()`, `resmgr_attach()`, `iofunc_*`, `iofunc_notify_trigger()`, `MsgReply()`, and `devctl()`.
-- **Current Verification Status:** All 8 host SJA1000 hardware-emulator tests (`make -C qnx test`), all web proxy and offline evidence checks (`node scripts/test-web.mjs`), and all shell syntax checks (`bash -n scripts/*.sh`) pass locally and in GitHub Actions. Live QNX OS 8.0 QEMU execution (`scripts/build-image.sh`, `scripts/run.sh`, `scripts/verify-qnx.sh run.json`) is **verified 7/7** in `web/evidence.html`: QNX 8.0.0 `x86pc`, QEMU 10.0.13 (`pc-i440fx-6.2` stock machine type), exact acceptance-filter pass/drop, 100/100 burst frames with zero loss, median IRQ wake latency 339 µs, and Bus-Off recovery in 425 µs.
+- **Verification:** The [host suites](../README.md#quick-host-verification-macos--linux-no-qnx-sdp-needed) exercise the portable driver core, web proxy, and verifier against test doubles. The separately archived guest capture passed **7/7** on QNX 8.0.0 `x86pc` with a MIOe-3680 on QEMU 10.0.13 (`pc-i440fx-6.2`): exact acceptance-filter pass/drop, 100/100 frames, median IRQ wake latency 339 µs, and Bus-Off recovery in 425 µs. These are measurements from one emulated guest, not hardware benchmarks or a rerun of the updated verifier.
 
 ## Judge evidence
+
+| [Equally weighted criterion](https://qnx.devpost.com/rules) | What to review |
+| --- | --- |
+| Technological Implementation | [`dev_can_pci.c`](../qnx/dev_can_pci.c) discovers PCI devices, maps BARs, handles IRQ pulses, and publishes `/dev/can*`. The historical MIOe-3680 capture shows the target chain, and the host suite also covers emulated Kvaser IRQ gating. |
+| Design | The CLI, Node analyzer, offline evidence viewer, and [driver codelab](codelab-qnx-pci-driver.md) let reviewers move from a received frame to its register and driver path. |
+| Potential Impact | Teams learning or developing QNX CAN drivers can exercise PCI discovery, receive filtering, and Bus-Off recovery in stock QEMU before acquiring hardware. Emulator timings are not hardware benchmarks. |
+| Innovation & AI Creativity | The same portable register core can be tested against a small host emulator and driven by native QNX PCI and interrupt APIs in the guest; the archived Bus-Off test shows a refusal followed by recovered traffic. |
 
 | Artifact | What it verifies | Scope / Status |
 |---|---|---|
