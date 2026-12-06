@@ -2,7 +2,15 @@
 
 [![CI](https://github.com/himanshu748/dev-can-pci/actions/workflows/ci.yml/badge.svg)](https://github.com/himanshu748/dev-can-pci/actions/workflows/ci.yml)
 
-**IronBus** (`dev-can-pci`) is a register-level QNX OS 8.0 PCI CAN hardware driver and `/dev/can*` POSIX resource manager for stock QEMU's built-in SJA1000 PCI CAN adapters (`mioe3680_pci` and `kvaser_pci`). It lets QNX developers exercise real PCI bus discovery, BAR I/O mapping, hardware IRQ delivery, SJA1000 acceptance filtering, and Bus-Off recovery in QEMU with zero physical boards and zero QEMU patches.
+**IronBus** is a QNX OS 8.0 PCI CAN driver for stock QEMU. A QNX interrupt pulse wakes a priority-scheduled thread to drain the emulated SJA1000 receive FIFO promptly. Applications get a familiar `/dev/can*` interface; developers can trace frames from PCI registers to user space without a physical board or QEMU patches.
+
+[QNX demo (1:02)](https://youtu.be/pHiZ1Pk3DxY) · [Devpost](https://devpost.com/software/ironbus) · [Driver codelab](docs/codelab-qnx-pci-driver.md)
+
+## Verify in three steps
+
+1. [Review the archived QNX capture](#verification-status-host-vs-live-qnx-80-guest): the MIOe-3680 guest passed 7/7 checks, including 100/100 frames and Bus-Off recovery. Download `web/evidence.html` from the checkout and open it in a browser for the full report.
+2. [Run the host tests](#quick-host-verification-macos--linux-no-qnx-sdp-needed) for register behavior and the web analyzer without the QNX SDK.
+3. [Boot QNX 8.0 and capture your own run](#build-boot-and-verify-on-qnx-os-80) to check the guest PCI, IRQ, and resource-manager paths.
 
 > Built for the QNX Global Hackathon 2026: **Low-level Software** (primary), **Best Use of QNX-specific Technologies**, and **Best Codelab / Tutorial**.
 
@@ -42,7 +50,7 @@ Note on QEMU QOM naming: `mioe3680_pci` declares QOM link properties named `canb
 |---|---|---|---|
 | **Portable SJA1000 & Driver Core Suite** | 8 host unit and hardware-emulator tests (`qnx/test/test_pcican.c`, `qnx/test/sja1000_emu.c`) covering MIOe-3680 stride-4, Kvaser S5920 bit-13 IRQ gating, SFF/EFF/RTR round-trip, SJA1000 acceptance filters, `EINVAL`/`EPERM`/`ENETDOWN` guards, Bus-Off recovery, ring overflow, latency percentiles, and non-destructive register dumps | `make -C qnx test` | **Verified locally and in CI** (8/8 passing) |
 | **Web Analyzer & Evidence Viewer Suite** | Static file serving, path traversal blocking, `/api/*` proxy, offline 502 handling, `web/evidence.html` inline JS check, and `scripts/embed-evidence.mjs` round-trip | `node scripts/test-web.mjs` | **Verified locally and in CI** |
-| **Shell Script Syntax Check** | `scripts/build-image.sh`, `scripts/run.sh`, `scripts/verify-qnx.sh` | `bash -n scripts/*.sh` | **Verified locally and in CI** |
+| **Shell Script Syntax Check** | `scripts/build-image.sh`, `scripts/run.sh`, `scripts/verify-qnx.sh` | [Host verification commands](#quick-host-verification-macos--linux-no-qnx-sdp-needed) | **Verified locally and in CI** |
 | **Live QNX OS 8.0 QEMU Verification** | Native `qcc` cross-build, `mkqnximage`, stock QEMU boot with `mioe3680_pci`, 7-check `verify-qnx.sh` capture embedded into `web/evidence.html` | `./scripts/build-image.sh && ./scripts/run.sh` + `./scripts/verify-qnx.sh run.json` | **Verified live 7/7 on 2026-12-05** with QNX OS 8.0.0 `x86pc`, QEMU 10.0.13 (`pc-i440fx-6.2` stock machine type), `mioe3680_pci`: acceptance filter accepted exactly `0x123`/`0x12A` and dropped 2, 100/100 burst frames with 0 lost, median IRQ wake latency 339 µs, and Bus-Off recovery in 425 µs. Embedded in `web/evidence.html`. |
 
 ## Strict Driver Boundary and Refusal Semantics
@@ -79,56 +87,47 @@ Every `write()` and `devctl()` crossing into `dev-can-pci` is validated and acco
 
 ## Quick Host Verification (macOS / Linux, No QNX SDP Needed)
 
-Run the portable SJA1000 hardware-emulator suite, web analyzer tests, and shell syntax checks on any machine with a C11 compiler and Node.js 18+:
+Run these commands from the repository root with `make`, a C11 compiler, Node.js 18+, Bash, `curl`, and Python 3. The web suite uses a mock gateway to test the verifier; no guest is required.
 
 ```sh
 make -C qnx test
 node scripts/test-web.mjs
-for s in scripts/*.sh; do bash -n "$s"; done
+(for s in scripts/*.sh; do bash -n "$s" || exit; done)
 ```
 
 ## Build, Boot, and Verify on QNX OS 8.0
 
-Requires a Linux x86_64 host (KVM recommended), **QNX SDP 8.0**, stock `qemu-system-x86_64`, `curl`, `python3`, and Node.js 18+. QEMU 9+ is recommended because QEMU 8 and older mis-decode SJA1000 SFF acceptance masks. The live evidence run used QEMU 10.0.13:
+Requires a Linux x86_64 host (KVM recommended), **QNX SDP 8.0**, stock `qemu-system-x86_64`, `make`, Bash, `curl`, `python3`, and Node.js 18+. Use QEMU 9 or newer for the filter check: QEMU 8 and older mis-decode SJA1000 SFF acceptance masks. The archived run used QEMU 10.0.13:
 
 ```sh
 # 1. Cross-compile all 5 QNX binaries and build the QEMU image
-source ~/qnx800/qnxsdp-env.sh
 ./scripts/build-image.sh
 
 # 2. Boot stock QEMU with Advantech MIOe-3680 (dual SJA1000 on shared bus0)
 #    Also starts the Web CAN Analyzer at http://127.0.0.1:3000
 QEMU_MACHINE=pc-i440fx-6.2 ./scripts/run.sh
-
-# Optional: boot with two Kvaser PCICANx cards instead
-CAN_CARD=kvaser_pci QEMU_MACHINE=pc-i440fx-6.2 ./scripts/run.sh
 ```
 
-Inside the QNX 8.0 guest console:
+The image builder defaults to `~/qnx800` and sources the SDP environment itself; set `QNX_SDP` to its installation directory if different. On QEMU versions through 10.2, run the automated verifier on a fresh boot **before** sending any RTR frames manually. The verifier sends its RTR sample last to work around an emulator FIFO bug.
+
+From a second host terminal while a fresh QNX 8.0 guest is running, capture a new `run.json` and embed it into a copy of the report template. The verifier refuses an existing output path, requires the full requested burst to arrive, and checks fresh SFF, EFF, and RTR receives on `/dev/can1`:
 
 ```sh
-pci-tool -vvv
-/system/pcican/canstat /dev/can0 -r
-/system/pcican/candump /dev/can1 -n 3 &
-/system/pcican/cansend /dev/can0 123#DEADBEEF01020304
-/system/pcican/cansend /dev/can0 18DAF110#02010D00 -e
-/system/pcican/cansend /dev/can0 3A5#R4
+capture=$(mktemp -d)
+./scripts/verify-qnx.sh "$capture/run.json" &&
+  cp web/evidence.html "$capture/evidence.html" &&
+  node scripts/embed-evidence.mjs "$capture/run.json" "$capture/evidence.html"
 ```
 
-From the host while QNX 8.0 is running, capture a new `run.json` and embed it into `web/evidence.html`. The verifier refuses an existing output path, requires the full requested burst to arrive, and checks fresh SFF, EFF, and RTR receives on `/dev/can1`:
+Open the new `evidence.html` in the capture directory in a browser to inspect your run. The repository's `web/evidence.html` still contains the original archive.
 
-```sh
-./scripts/verify-qnx.sh run.json
-node scripts/embed-evidence.mjs run.json
-```
-
-Open `web/evidence.html` directly in any browser (including offline via `file://`) to inspect the captured QNX 8.0 run without starting QEMU.
+For manual guest commands, see [the codelab's interactive CLI checks](docs/codelab-qnx-pci-driver.md#8a-interactive-cli-checks-inside-qnx-80). To try two Kvaser PCICANx cards, stop the MIOe guest first, then use `CAN_CARD=kvaser_pci QEMU_MACHINE=pc-i440fx-6.2 ./scripts/run.sh`. The archived live result covers MIOe-3680 only.
 
 ## Codelab and Documentation
 
 - **Codelab (Best Codelab / Tutorial):** [Write a Real QNX 8.0 PCI Hardware Driver in QEMU (No Physical Board Required)](docs/codelab-qnx-pci-driver.md)
 - **Driver ABI & Hardware Map:** [docs/driver-api.md](docs/driver-api.md)
-- **Offline Evidence Viewer:** [web/evidence.html](web/evidence.html)
+- **Offline Evidence Viewer:** Download [the self-contained HTML file](web/evidence.html) and open it in a browser.
 - **Demo Video (YouTube, 1:02):** https://youtu.be/pHiZ1Pk3DxY
 - **Devpost Draft & Demo Script:** [docs/DEVPOST.md](docs/DEVPOST.md) and [docs/VIDEO_SHOTLIST.md](docs/VIDEO_SHOTLIST.md)
 

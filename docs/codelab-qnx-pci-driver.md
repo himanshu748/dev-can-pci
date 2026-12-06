@@ -438,18 +438,21 @@ curl -fsS -X POST http://127.0.0.1:8080/api/test/filter
 
 ### 8c. Automated full verification and offline evidence report
 
-Run the automated QNX verification script from your host to capture an immutable `run.json` covering all 7 checks (QNX 8.0 OS check, dual PCI channels, SFF/EFF/RTR TX, hardware acceptance filter drops, 4 boundary `EINVAL` rejections, 100-frame burst IRQ roundtrip with wake latency percentiles, and Bus-Off `ENETDOWN` refusal + deterministic recovery):
+From the host, run the automated verifier against a fresh QNX boot. In particular, reboot if you ran the interactive RTR send above: on QEMU versions through 10.2, an RTR receive can leave the emulated FIFO out of sync. The verifier sends its RTR sample last. It captures seven checks, including fresh SFF/EFF/RTR receives on channel 1, four boundary `EINVAL` rejections, a complete 100-frame burst, and Bus-Off refusal and recovery.
 
 ```sh
-./scripts/verify-qnx.sh run.json
+capture=$(mktemp -d)
+./scripts/verify-qnx.sh "$capture/run.json"
 ```
 
-You can inspect live bus traffic, histograms, and non-destructive register dumps in the browser at `http://127.0.0.1:3000` (started automatically by `./scripts/run.sh`, or manually with `node web/server.mjs`). To bundle your captured `run.json` into a standalone HTML report that anyone can open offline via `file://`:
+You can inspect live bus traffic, histograms, and non-destructive register dumps in the browser at `http://127.0.0.1:3000` (started automatically by `./scripts/run.sh`, or manually with `node web/server.mjs`). After verification succeeds, embed the new capture in a copy of the report so the repository's archive stays intact:
 
 ```sh
-node scripts/embed-evidence.mjs run.json
-open web/evidence.html
+cp web/evidence.html "$capture/evidence.html" &&
+  node scripts/embed-evidence.mjs "$capture/run.json" "$capture/evidence.html"
 ```
+
+Open `evidence.html` in the capture directory in your browser; the report works offline.
 
 ---
 
