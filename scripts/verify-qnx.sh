@@ -7,10 +7,11 @@ GATEWAY=${GATEWAY:-http://127.0.0.1:8080}
 OUT_FILE=${1:-run.json}
 BURST_COUNT=${BURST_COUNT:-100}
 
-if [[ ! $BURST_COUNT =~ ^([1-9][0-9]?|1[0-9]{2}|200)$ ]]; then
+if [[ ! $BURST_COUNT =~ ^0*([1-9][0-9]?|1[0-9]{2}|200)$ ]]; then
   echo "BURST_COUNT must be an integer from 1 to 200" >&2
   exit 1
 fi
+BURST_COUNT=${BASH_REMATCH[1]}
 if [[ -e $OUT_FILE || -L $OUT_FILE ]]; then
   echo "Evidence output already exists: $OUT_FILE" >&2
   exit 1

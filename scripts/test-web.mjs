@@ -16,7 +16,7 @@ import { createAnalyzerServer } from '../web/server.mjs';
 const execFileAsync = promisify(execFile);
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
-function createMockGateway({ verify = false, omitRxId, staleRxId, zeroBurst = false } = {}) {
+function createMockGateway({ verify = false, omitRxId, staleRxId, zeroBurst = false, expectedBurstCount } = {}) {
   let seq = 1;
   const frames = [
     {
@@ -228,6 +228,9 @@ function createMockGateway({ verify = false, omitRxId, staleRxId, zeroBurst = fa
     }
 
     if (req.method === 'POST' && p === '/api/test/burst') {
+      if (expectedBurstCount !== undefined && q.get('count') !== expectedBurstCount) {
+        return sendJson(res, 400, { ok: false, error: 'unexpected burst count' });
+      }
       const count = Number(q.get('count') || 50);
       return sendJson(res, 200, {
         ok: true,
@@ -321,12 +324,12 @@ async function close(server) {
 async function testLiveVerifier() {
   const dir = await mkdtemp(join(tmpdir(), 'ironbus-verify-'));
   try {
-    async function verify(name, options, failedCheck) {
+    async function verify(name, options, failedCheck, burstCount = '4') {
       const gw = createMockGateway({ verify: true, ...options });
       const port = await listen(gw);
       const out = join(dir, `${name}.json`);
       const run = () => execFileAsync('bash', [join(ROOT, 'scripts/verify-qnx.sh'), out], {
-        env: { ...process.env, GATEWAY: `http://127.0.0.1:${port}`, BURST_COUNT: '4' },
+        env: { ...process.env, GATEWAY: `http://127.0.0.1:${port}`, BURST_COUNT: burstCount },
       });
       try {
         if (failedCheck) {
@@ -344,6 +347,7 @@ async function testLiveVerifier() {
     }
 
     await verify('valid', {});
+    await verify('zero-padded', { expectedBurstCount: '50' }, undefined, '050');
     await verify('zero-burst', { zeroBurst: true }, 'burst_irq_roundtrip');
     await verify('missing-rx', { omitRxId: 0x3A5 }, 'sff_eff_rtr_tx');
     await verify('stale-rx', { staleRxId: 0x18DAF110 }, 'sff_eff_rtr_tx');
