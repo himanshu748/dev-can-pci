@@ -10,7 +10,7 @@
 
 ## Verify in three steps
 
-1. [Review the archived QNX capture](#verification-status-host-vs-live-qnx-80-guest): the MIOe-3680 guest passed 7/7 checks, including 100/100 frames and Bus-Off recovery. Download `web/evidence.html` from the checkout and open it in a browser for the full report. The same capture is also stored as plain JSON in [`evidence/run-2026-12-05.json`](evidence/run-2026-12-05.json); see [evidence/README.md](evidence/README.md) for its provenance.
+1. [Review the archived QNX capture](#verification-status-host-vs-live-qnx-80-guest): the MIOe-3680 guest passed 7/7 checks, including 100/100 frames and Bus-Off recovery. Download `web/evidence.html` from the checkout and open it in a browser for the full report. The same capture is also stored as plain JSON in [`evidence/run-2026-12-05.json`](evidence/run-2026-12-05.json). Fresh captures taken on 2026-12-08 with the current verifier (MIOe-3680 and Kvaser PCICANx, both 7/7) are in [`evidence/run-2026-12-08.json`](evidence/run-2026-12-08.json) and [`evidence/run-2026-12-08-kvaser.json`](evidence/run-2026-12-08-kvaser.json); see [evidence/README.md](evidence/README.md) for provenance.
 2. [Run the host tests](#quick-host-verification-macos--linux-no-qnx-sdp-needed) for register behavior and the web analyzer without the QNX SDK.
 3. [Boot QNX 8.0 and capture your own run](#build-boot-and-verify-on-qnx-os-80) to check the guest PCI, IRQ, and resource-manager paths.
 
@@ -59,10 +59,10 @@ Note on QEMU QOM naming: `mioe3680_pci` declares QOM link properties named `canb
 
 | Card | Host emulator tests | Live QNX 8.0 guest run |
 |---|---|---|
-| Advantech MIOe-3680 (`mioe3680_pci`) | Yes | Yes, 7/7 on 2026-12-05 |
-| Kvaser PCICANx (`kvaser_pci`) | Yes (S5920 IRQ gating) | **Not yet run live** |
+| Advantech MIOe-3680 (`mioe3680_pci`) | Yes | Yes, 7/7 on 2026-12-05 and again 7/7 on 2026-12-08 (current verifier) |
+| Kvaser PCICANx (`kvaser_pci`, two cards) | Yes (S5920 IRQ gating) | Yes, 7/7 on 2026-12-08 ([`evidence/run-2026-12-08-kvaser.json`](evidence/run-2026-12-08-kvaser.json)) |
 
-The archived capture predates the 2026-12-06 verifier hardening (PR #2: complete round trips, zero-padded burst counts, no overwrite of existing captures). The updated verifier has been exercised against a mock gateway in `node scripts/test-web.mjs`, not yet against a fresh QNX guest.
+The archived capture predates the 2026-12-06 verifier hardening (PR #2: complete round trips, zero-padded burst counts, no overwrite of existing captures). The updated verifier was then run against fresh QNX OS 8.0.0 guests on 2026-12-08 (QEMU 10.0.13, machine `pc-i440fx-6.2`, software emulation with `-cpu max` because the build host had no working KVM): MIOe-3680 7/7 with 100/100 burst frames and Bus-Off recovery in 63 µs; Kvaser PCICANx 7/7 with 100/100 burst frames and Bus-Off recovery in 66 µs. Both runs used SDP 8.0.0 (`qcc -Vgcc_ntox86_64`) with the console logs stored beside the JSON. Caveat: the Kvaser capture reports `rx_irq_count` 102 but an empty `rx_isr_latency` histogram (0 samples), so use the MIOe capture for latency numbers. Timings are from emulation, not hardware.
 
 ## Why QNX for this driver
 
@@ -140,7 +140,7 @@ capture=$(mktemp -d)
 
 Open the new `evidence.html` in the capture directory in a browser to inspect your run. The repository's `web/evidence.html` still contains the original archive.
 
-For manual guest commands, see [the codelab's interactive CLI checks](docs/codelab-qnx-pci-driver.md#8a-interactive-cli-checks-inside-qnx-80). To try two Kvaser PCICANx cards, stop the MIOe guest first, then use `CAN_CARD=kvaser_pci QEMU_MACHINE=pc-i440fx-6.2 ./scripts/run.sh`. The archived live result covers MIOe-3680 only.
+For manual guest commands, see [the codelab's interactive CLI checks](docs/codelab-qnx-pci-driver.md#8a-interactive-cli-checks-inside-qnx-80). To try two Kvaser PCICANx cards, stop the MIOe guest first, then use `CAN_CARD=kvaser_pci QEMU_MACHINE=pc-i440fx-6.2 ./scripts/run.sh`. Both card types have a live 2026-12-08 capture in `evidence/`. If `/dev/kvm` is unusable on your host, wrap QEMU (`QEMU_BIN=/path/to/wrapper.sh`, where the wrapper runs `qemu-system-x86_64 -cpu max "$@"`) so the guest boots under software emulation; the default TCG CPU model hangs in the QNX boot loader.
 
 ## Codelab and Documentation
 
