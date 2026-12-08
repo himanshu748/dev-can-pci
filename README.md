@@ -6,9 +6,11 @@
 
 [QNX demo (1:02)](https://youtu.be/pHiZ1Pk3DxY) · [Devpost](https://devpost.com/software/ironbus) · [Driver codelab](docs/codelab-qnx-pci-driver.md)
 
+> **Target at a glance:** QNX SDP 8.0 / QNX OS 8.0.0 (`x86pc`) · stock `qemu-system-x86_64` 10.0.13, machine `pc-i440fx-6.2`, device `mioe3680_pci` · toolchain `qcc -Vgcc_ntox86_64` + `mkqnximage --type=qemu --arch=x86_64`.
+
 ## Verify in three steps
 
-1. [Review the archived QNX capture](#verification-status-host-vs-live-qnx-80-guest): the MIOe-3680 guest passed 7/7 checks, including 100/100 frames and Bus-Off recovery. Download `web/evidence.html` from the checkout and open it in a browser for the full report.
+1. [Review the archived QNX capture](#verification-status-host-vs-live-qnx-80-guest): the MIOe-3680 guest passed 7/7 checks, including 100/100 frames and Bus-Off recovery. Download `web/evidence.html` from the checkout and open it in a browser for the full report. The same capture is also stored as plain JSON in [`evidence/run-2026-12-05.json`](evidence/run-2026-12-05.json); see [evidence/README.md](evidence/README.md) for its provenance.
 2. [Run the host tests](#quick-host-verification-macos--linux-no-qnx-sdp-needed) for register behavior and the web analyzer without the QNX SDK.
 3. [Boot QNX 8.0 and capture your own run](#build-boot-and-verify-on-qnx-os-80) to check the guest PCI, IRQ, and resource-manager paths.
 
@@ -52,6 +54,23 @@ Note on QEMU QOM naming: `mioe3680_pci` declares QOM link properties named `canb
 | **Web Analyzer & Evidence Viewer Suite** | Static file serving, path traversal blocking, `/api/*` proxy, offline 502 handling, `web/evidence.html` inline JS check, and `scripts/embed-evidence.mjs` round-trip | `node scripts/test-web.mjs` | **Verified locally and in CI** |
 | **Shell Script Syntax Check** | `scripts/build-image.sh`, `scripts/run.sh`, `scripts/verify-qnx.sh` | [Host verification commands](#quick-host-verification-macos--linux-no-qnx-sdp-needed) | **Verified locally and in CI** |
 | **Live QNX OS 8.0 QEMU Verification** | Native `qcc` cross-build, `mkqnximage`, stock QEMU boot with `mioe3680_pci`, 7-check `verify-qnx.sh` capture embedded into `web/evidence.html` | `./scripts/build-image.sh && ./scripts/run.sh` + `./scripts/verify-qnx.sh run.json` | **Verified live 7/7 on 2026-12-05** with QNX OS 8.0.0 `x86pc`, QEMU 10.0.13 (`pc-i440fx-6.2` stock machine type), `mioe3680_pci`: acceptance filter accepted exactly `0x123`/`0x12A` and dropped 2, 100/100 burst frames with 0 lost, median IRQ wake latency 339 µs, and Bus-Off recovery in 425 µs. Embedded in `web/evidence.html`. |
+
+### Live coverage by card
+
+| Card | Host emulator tests | Live QNX 8.0 guest run |
+|---|---|---|
+| Advantech MIOe-3680 (`mioe3680_pci`) | Yes | Yes, 7/7 on 2026-12-05 |
+| Kvaser PCICANx (`kvaser_pci`) | Yes (S5920 IRQ gating) | **Not yet run live** |
+
+The archived capture predates the 2026-12-06 verifier hardening (PR #2: complete round trips, zero-padded burst counts, no overwrite of existing captures). The updated verifier has been exercised against a mock gateway in `node scripts/test-web.mjs`, not yet against a fresh QNX guest.
+
+## Why QNX for this driver
+
+- **The driver is an ordinary user-space process.** On QNX the CAN driver is a resource manager outside the kernel, so a driver bug crashes `dev-can-pci`, not the OS; it can be restarted while the rest of the system keeps running.
+- **Interrupts become scheduled work.** `InterruptAttachEvent()` turns the PCI interrupt into a pulse that wakes a `SCHED_FIFO` priority-55 service thread, so the receive path runs at a priority the system integrator chooses rather than in an unbounded kernel context.
+- **One POSIX interface for every client.** `cansend`, `candump`, `canstat` and `can_gateway` only use `open`/`read`/`write`/`poll`/`devctl` on `/dev/can*`, so they are unchanged whichever card is underneath.
+
+The IRQ wake latencies in the capture are from an emulated guest and are not hardware real-time measurements.
 
 ## Strict Driver Boundary and Refusal Semantics
 
@@ -130,6 +149,12 @@ For manual guest commands, see [the codelab's interactive CLI checks](docs/codel
 - **Offline Evidence Viewer:** Download [the self-contained HTML file](web/evidence.html) and open it in a browser.
 - **Demo Video (YouTube, 1:02):** https://youtu.be/pHiZ1Pk3DxY
 - **Devpost Draft & Demo Script:** [docs/DEVPOST.md](docs/DEVPOST.md) and [docs/VIDEO_SHOTLIST.md](docs/VIDEO_SHOTLIST.md)
+
+## AI assistance and trademarks
+
+AI coding tools assisted development: most commits came from Devin (Cognition) sessions, visible as `devin/*` branches and Devin co-author lines in the history, reviewed and merged by the author. The driver does not run any AI at runtime.
+
+Advantech MIOe-3680 and Kvaser PCICANx are named only to identify the PCI devices that stock QEMU emulates; IronBus is not affiliated with or endorsed by either company.
 
 ## License
 

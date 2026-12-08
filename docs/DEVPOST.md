@@ -37,7 +37,33 @@ During the November 2–December 15, 2026 submission period, the [November 30 im
 
 - **QNX Version, Target, and Toolchain:** QNX OS 8.0 (`QNX SDP 8.0`), target `x86_64` in stock `qemu-system-x86_64`, compiled with `qcc -Vgcc_ntox86_64` (`-lpci`, `-lsocket`) and packaged with `mkqnximage`.
 - **Native QNX 8.0 APIs Exercised in `qnx/dev_can_pci.c`:** `pci_device_find()`, `pci_device_attach()` with `pci_attachFlags_EXCLUSIVE_OWNER`, `pci_device_read_ba()`, `pci_device_read_irq()`, `pci_device_read_cmd()`, `pci_device_write_cmd()`, `ThreadCtl(_NTO_TCTL_IO_LEVEL, ...)`, `mmap_device_io()`, `mmap_device_memory()`, `InterruptAttachEvent()`, `SIGEV_PULSE_INIT()`, `ChannelCreate(_NTO_CHF_PRIVATE)`, `ConnectAttach()`, `MsgReceivePulse()`, `InterruptUnmask()`, `resmgr_attach()`, `iofunc_*`, `iofunc_notify_trigger()`, `MsgReply()`, and `devctl()`.
-- **Verification:** The [host suites](../README.md#quick-host-verification-macos--linux-no-qnx-sdp-needed) exercise the portable driver core, web proxy, and verifier against test doubles. The separately archived guest capture passed **7/7** on QNX 8.0.0 `x86pc` with a MIOe-3680 on QEMU 10.0.13 (`pc-i440fx-6.2`): exact acceptance-filter pass/drop, 100/100 frames, median IRQ wake latency 339 µs, and Bus-Off recovery in 425 µs. These are measurements from one emulated guest, not hardware benchmarks or a rerun of the updated verifier.
+- **Verification:** The [host suites](../README.md#quick-host-verification-macos--linux-no-qnx-sdp-needed) exercise the portable driver core, web proxy, and verifier against test doubles. The separately archived guest capture ([`evidence/run-2026-12-05.json`](../evidence/run-2026-12-05.json)) passed **7/7** on QNX 8.0.0 `x86pc` with a MIOe-3680 on QEMU 10.0.13 (`pc-i440fx-6.2`): exact acceptance-filter pass/drop, 100/100 frames, median IRQ wake latency 339 µs, and Bus-Off recovery in 425 µs. These are measurements from one emulated guest, not hardware benchmarks or a rerun of the updated verifier.
+
+## Build and run (QNX version, target, toolchain)
+
+- **QNX version:** QNX SDP 8.0 / QNX OS 8.0.0 (`x86pc`), free QNX Everywhere non-commercial licence.
+- **Target:** x86_64 guest in stock `qemu-system-x86_64` (capture used QEMU 10.0.13, machine `pc-i440fx-6.2`) with `-object can-bus,id=bus0 -device mioe3680_pci,canbus0=bus0,canbus1=bus0`.
+- **Toolchain:** `qcc -Vgcc_ntox86_64` (`-lpci`, `-lsocket`), `mkqnximage --type=qemu --arch=x86_64`; host tests need a C11 compiler and Node.js 18+.
+
+```sh
+source ~/qnx800/qnxsdp-env.sh
+./scripts/build-image.sh
+QEMU_MACHINE=pc-i440fx-6.2 ./scripts/run.sh
+./scripts/verify-qnx.sh evidence/run-$(date +%F).json   # from a second terminal, fresh boot
+make -C qnx test && node scripts/test-web.mjs           # host checks, no SDK needed
+```
+
+## Why QNX
+
+The driver is a user-space resource manager, so a driver fault ends one process rather than the OS. `InterruptAttachEvent()` turns the PCI interrupt into a pulse for a `SCHED_FIFO` priority-55 thread, so the receive path runs at a priority the integrator chooses. Every client uses only POSIX calls and `devctl()` on `/dev/can*`. Latencies in the capture come from an emulated guest and are not hardware real-time measurements.
+
+## New during the submission period
+
+The repository was created on 2026-11-30 and all of its code was written during the November 2 to December 15, 2026 submission period.
+
+## AI assistance
+
+AI coding tools assisted development: most commits came from Devin (Cognition) sessions (`devin/*` branches in the history), reviewed and merged by the author. No AI runs in the driver.
 
 ## Judge evidence
 

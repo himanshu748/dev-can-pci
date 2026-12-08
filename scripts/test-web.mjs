@@ -406,6 +406,17 @@ async function testEvidenceInlineSyntaxAndEmbed() {
   }
 }
 
+async function testArchivedEvidenceMatchesEmbedded() {
+  const html = await readFile(resolve(ROOT, 'web/evidence.html'), 'utf8');
+  const m = html.match(/<script\s+id="embedded-evidence"\s+type="application\/json">([\s\S]*?)<\/script>/);
+  assert.ok(m, 'embedded evidence block present');
+  const embedded = JSON.parse(m[1]);
+  const archived = JSON.parse(await readFile(resolve(ROOT, 'evidence/run-2026-12-05.json'), 'utf8'));
+  assert.deepEqual(archived, embedded, 'evidence/run-2026-12-05.json must equal the capture embedded in web/evidence.html');
+  assert.equal(archived.all_passed, true);
+  assert.equal(archived.os.sysname, 'QNX');
+}
+
 async function run() {
   console.log('IronBus (dev-can-pci) web server, proxy, and evidence verification suite');
 
@@ -512,6 +523,9 @@ async function run() {
     // 6. Evidence HTML inline script + embed-evidence.mjs
     await testEvidenceInlineSyntaxAndEmbed();
     console.log('  [PASS] web/evidence.html inline JS and scripts/embed-evidence.mjs verified');
+
+    await testArchivedEvidenceMatchesEmbedded();
+    console.log('  [PASS] evidence/run-2026-12-05.json matches the capture embedded in web/evidence.html');
 
     await testLiveVerifier();
     console.log('  [PASS] QNX verifier requires fresh RX, nonzero complete bursts, and a new output path (mock gateway)');
