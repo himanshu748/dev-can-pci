@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/himanshu748/dev-can-pci/actions/workflows/ci.yml/badge.svg)](https://github.com/himanshu748/dev-can-pci/actions/workflows/ci.yml)
 
-**IronBus** is a QNX OS 8.0 PCI CAN driver for stock QEMU. A QNX interrupt pulse wakes a priority-scheduled thread to drain the emulated SJA1000 receive FIFO promptly. Applications get a familiar `/dev/can*` interface; developers can trace frames from PCI registers to user space without a physical board or QEMU patches.
+**IronBus** is a QNX OS 8.0 PCI CAN driver for stock QEMU. A QNX interrupt pulse wakes a priority-scheduled thread to drain the emulated SJA1000 receive FIFO promptly. Applications get a familiar `/dev/can*` interface; developers can trace frames from PCI registers to user space without a physical board or QEMU patches, and a learned intrusion detector (IronBus Sentinel) flags injected, flooded and spoofed frames as they arrive.
 
 [QNX demo (1:02)](https://youtu.be/pHiZ1Pk3DxY) · [Devpost](https://devpost.com/software/ironbus) · [Driver codelab](docs/codelab-qnx-pci-driver.md)
 
@@ -63,6 +63,34 @@ Note on QEMU QOM naming: `mioe3680_pci` declares QOM link properties named `canb
 | Kvaser PCICANx (`kvaser_pci`, two cards) | Yes (S5920 IRQ gating) | Yes, 7/7 on 2026-12-08 ([`evidence/run-2026-12-08-kvaser.json`](evidence/run-2026-12-08-kvaser.json)) |
 
 The archived capture predates the 2026-12-06 verifier hardening (PR #2: complete round trips, zero-padded burst counts, no overwrite of existing captures). The updated verifier was then run against fresh QNX OS 8.0.0 guests on 2026-12-08 (QEMU 10.0.13, machine `pc-i440fx-6.2`, software emulation with `-cpu max` because the build host had no working KVM): MIOe-3680 7/7 with 100/100 burst frames and Bus-Off recovery in 63 µs; Kvaser PCICANx 7/7 with 100/100 burst frames and Bus-Off recovery in 66 µs. Both runs used SDP 8.0.0 (`qcc -Vgcc_ntox86_64`) with the console logs stored beside the JSON. Caveat: the Kvaser capture reports `rx_irq_count` 102 but an empty `rx_isr_latency` histogram (0 samples), so use the MIOe capture for latency numbers. Timings are from emulation, not hardware.
+
+## IronBus Sentinel: learned CAN intrusion detection
+
+Raw frames are only half the story on a vehicle bus: you also want to know when one of them should not be there. IronBus Sentinel ([`web/ids.js`](web/ids.js)) is an unsupervised anomaly detector that learns what normal traffic looks like for every received identifier and then scores each new frame in the analyzer:
+
+| It learns, per CAN ID | It flags |
+|---|---|
+| Inter-arrival period (running mean and variance) | **Flood**: frames far faster than the learned period |
+| The set of DLCs used | **DLC change**: a length that ID never sent |
+| Per-byte min/max and constant bytes | **Payload drift**: a byte outside its envelope or a constant that changed |
+| Rolling counters (step and wrap width) | **Counter jump**: a counter out of sequence, a classic spoofing tell |
+| Which IDs exist at all | **Unknown ID**: injection from a node that never spoke before |
+
+No labels, no cloud, no API key: it learns in the browser from frames the QNX driver delivered through `/dev/can*`, and every alert says why in plain words. The **Run Attack Drill** button transmits on `can0` so injected and spoofed frames cross the emulated bus and come back through the real QNX interrupt path on `can1`.
+
+Measured on a seeded synthetic bus of four periodic ECUs with ±5% jitter and counters ([`scripts/test-ids.mjs`](scripts/test-ids.mjs), scorecard in [`evidence/ids-scorecard.json`](evidence/ids-scorecard.json)):
+
+| Scenario | Attack frames | Detected | False alarms on clean traffic |
+|---|---|---|---|
+| Clean traffic (1,259 scored frames) | 0 | n/a | 0 |
+| Unknown-ID injection | 20 | 20 | 0 |
+| Flood of a legitimate ID | 40 | 40 | 0 |
+| Spoofed body-status frame | 10 | 10 | 0 |
+| Fuzzing (random DLC and payload) | 15 | 15 | 0 |
+
+Genuine frames that land right next to an attack frame on the same ID can also be flagged, because the pair together breaks the learned period; the scorecard counts those separately as `collateral_alerts`.
+
+Run it: `node scripts/test-ids.mjs` (CI runs it on every push).
 
 ## Why QNX for this driver
 
@@ -152,7 +180,7 @@ For manual guest commands, see [the codelab's interactive CLI checks](docs/codel
 
 ## AI assistance and trademarks
 
-AI coding tools assisted development: most commits came from Devin (Cognition) sessions, visible as `devin/*` branches and Devin co-author lines in the history, reviewed and merged by the author. The driver does not run any AI at runtime.
+AI coding tools assisted development: most commits came from Devin (Cognition) sessions, visible as `devin/*` branches and Devin co-author lines in the history, reviewed and merged by the author. IronBus Sentinel is a learned (unsupervised, statistical) anomaly detector that runs in the analyzer on received frames; the kernel-facing driver itself stays deterministic and runs no learned model.
 
 Advantech MIOe-3680 and Kvaser PCICANx are named only to identify the PCI devices that stock QEMU emulates; IronBus is not affiliated with or endorsed by either company.
 

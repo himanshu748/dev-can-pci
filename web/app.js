@@ -133,6 +133,7 @@
       'btn-busoff-inject',
       'btn-busoff-recover',
       'btn-regs-refresh',
+      'btn-ids-drill',
     ];
     for (const id of ids) {
       const el = $(id);
@@ -389,6 +390,48 @@
       .join('');
   }
 
+  // IronBus Sentinel (web/ids.js): learned intrusion detection over received frames.
+  const sentinel = typeof IronBusSentinel !== 'undefined' ? new IronBusSentinel.Sentinel() : null;
+
+  function renderSentinel() {
+    if (!sentinel) return;
+    const sum = sentinel.summary();
+    $('ids-state').textContent = sum.learning ? `learning ${sum.learned_frames}/${sum.learn_target}` : 'guarding';
+    $('ids-state').className = `badge ${sum.learning ? 'badge-sff' : 'badge-rx'}`;
+    $('ids-tracked').textContent = String(sum.ids_tracked);
+    $('ids-scored').textContent = String(sum.scored);
+    $('ids-flagged').textContent = String(sum.flagged);
+    const list = $('ids-alerts');
+    if (sum.alerts.length === 0) {
+      list.innerHTML = sum.learning
+        ? '<li class="empty-row">Learning normal traffic. Keep frames flowing (burst test or composer).</li>'
+        : '<li class="empty-row">No alerts. Traffic matches the learned baseline.</li>';
+      return;
+    }
+    list.innerHTML = sum.alerts
+      .slice(-40)
+      .reverse()
+      .map((a) => `<li class="${a.score >= 3 ? 'sev-high' : ''}">#${esc(a.gw_seq)} can${esc(a.ch)} ${esc(a.id)} score ${esc(a.score)}: ${a.reasons.map((r) => esc(r.text)).join('; ')}</li>`)
+      .join('');
+  }
+
+  // Attack drill: transmit on can0 so the frames cross the emulated bus and come back as RX on can1
+  // through the real QNX interrupt path. Learns from a short normal pattern first if needed.
+  async function runAttackDrill() {
+    if (!sentinel) return;
+    const send = (id, data) =>
+      apiFetch(`/api/tx?${new URLSearchParams({ ch: '0', id, eff: '0', rtr: '0', dlc: String(data.length / 2), data })}`, { method: 'POST' });
+    if (sentinel.learning) {
+      sentinel.opts.learnFrames = Math.min(sentinel.opts.learnFrames, sentinel.seen + 30);
+      for (let i = 0; i < 30; i++) await send('217', '00CAFE51');
+      await pollOnce();
+    }
+    for (let i = 0; i < 5; i++) await send('666', 'DEADBEEF00000000'); // unknown ID injection
+    await send('217', '00CA'); // DLC change on a known ID
+    await send('217', '00CAFE00'); // spoofed constant byte
+    await pollOnce();
+  }
+
   function renderFrameStream() {
     const tbody = $('stream-tbody');
     const chFilter = $('stream-ch-filter').value;
@@ -607,6 +650,8 @@
           }
           if (Array.isArray(fRes.data.frames) && fRes.data.frames.length > 0) {
             state.frames.push(...fRes.data.frames);
+            for (const fr of fRes.data.frames) sentinel?.observe(fr);
+            renderSentinel();
             if (state.frames.length > 500) {
               state.frames = state.frames.slice(-500);
             }
@@ -734,6 +779,12 @@
         }
       });
     });
+
+    $('btn-ids-reset').addEventListener('click', () => {
+      sentinel?.reset();
+      renderSentinel();
+    });
+    $('btn-ids-drill').addEventListener('click', () => runAttackDrill());
 
     $('tx-form').addEventListener('submit', async (e) => {
       e.preventDefault();

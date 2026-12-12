@@ -925,3 +925,28 @@ table.stream-table tbody tr:hover {
     animation: none !important;
   }
 }
+
+/* IronBus Sentinel alerts */
+.ids-alerts {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  max-height: 260px;
+  overflow-y: auto;
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 12px;
+}
+.ids-alerts li {
+  padding: 6px 8px;
+  border-left: 3px solid var(--amber);
+  margin-bottom: 4px;
+  background: rgba(245, 158, 11, 0.06);
+}
+.ids-alerts li.sev-high {
+  border-left-color: #ef4444;
+  background: rgba(239, 68, 68, 0.08);
+}
+.ids-alerts li.empty-row {
+  border-left: none;
+  background: none;
+}
