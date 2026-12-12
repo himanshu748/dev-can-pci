@@ -1,0 +1,38 @@
+{
+  "clean": {
+    "scored_frames": 1259,
+    "false_positives": 0
+  },
+  "injection": {
+    "attack_frames": 20,
+    "detected": 20,
+    "detection_rate": 1,
+    "false_positives": 0,
+    "collateral_alerts": 0,
+    "first_alert": "ID 0x666 on can0 never appeared while learning normal traffic"
+  },
+  "flood": {
+    "attack_frames": 40,
+    "detected": 40,
+    "detection_rate": 1,
+    "false_positives": 0,
+    "collateral_alerts": 1,
+    "first_alert": "byte 1 of ID 0xc9 is a rolling counter (+1 mod 256) but jumped from 87 to 0"
+  },
+  "spoof": {
+    "attack_frames": 10,
+    "detected": 10,
+    "detection_rate": 1,
+    "false_positives": 0,
+    "collateral_alerts": 10,
+    "first_alert": "byte 3 of ID 0x217 was always 0x51, now 0x00"
+  },
+  "fuzz": {
+    "attack_frames": 15,
+    "detected": 15,
+    "detection_rate": 1,
+    "false_positives": 0,
+    "collateral_alerts": 0,
+    "first_alert": "ID 0x3e9 used DLC 1; learned DLCs: 6"
+  }
+}

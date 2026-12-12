@@ -24,6 +24,10 @@ IronBus (`dev-can-pci`) ships a complete hardware-driver stack for QNX OS 8.0 x8
 4. **CLI Tools & Telemetry Bridge (`cansend`, `candump`, `canstat`, `can_gateway`):** Every tool runs in its own QNX process and talks strictly through `/dev/can0` and `/dev/can1`.
 5. **Live Web Analyzer, Offline Evidence Viewer, and Codelab:** A zero-dependency Node.js web analyzer (`web/index.html`, `http://127.0.0.1:3000`) proxies to `can_gateway` for live frame streaming, ISR wake latency histograms, hardware acceptance filter programming, and non-destructive SJA1000 register inspection. `scripts/verify-qnx.sh` captures a 7-check `run.json` that `scripts/embed-evidence.mjs` bundles into a standalone `file://`-readable `web/evidence.html`. The companion codelab (`docs/codelab-qnx-pci-driver.md`) walks through every layer of writing a QNX 8.0 PCI hardware driver in QEMU.
 
+## Intrusion detection on top of the driver
+
+A driver that delivers frames is table stakes; knowing which frames should not be there is what a vehicle actually needs. IronBus Sentinel is an unsupervised detector in the web analyzer that learns normal traffic per identifier (period, DLCs, byte envelope, rolling counters) and scores every frame received through `/dev/can*`. It explains each alert, for example "byte 3 of ID 0x217 was always 0x51, now 0x00". On a seeded synthetic bus it caught all 85 injected, flooded, spoofed and fuzzed frames with zero false alarms on 1,259 clean frames, and the **Run Attack Drill** button replays those attacks through the real QNX interrupt path.
+
 ## How we built it
 
 During the November 2–December 15, 2026 submission period, the [November 30 implementation](https://github.com/himanshu748/dev-can-pci/commit/c4d1889) added the PCI driver, SJA1000 core, web analyzer, codelab, and host emulator. The [December 5 capture](https://github.com/himanshu748/dev-can-pci/commit/24ead7a) records the MIOe-3680 run on QNX 8.0.
@@ -63,7 +67,7 @@ The repository was created on 2026-11-30 and all of its code was written during 
 
 ## AI assistance
 
-AI coding tools assisted development: most commits came from Devin (Cognition) sessions (`devin/*` branches in the history), reviewed and merged by the author. No AI runs in the driver.
+AI coding tools assisted development: most commits came from Devin (Cognition) sessions (`devin/*` branches in the history), reviewed and merged by the author. At runtime, IronBus Sentinel (learned anomaly detection) runs in the analyzer; the driver itself runs no learned model.
 
 ## Judge evidence
 
@@ -72,7 +76,7 @@ AI coding tools assisted development: most commits came from Devin (Cognition) s
 | Technological Implementation | [`dev_can_pci.c`](../qnx/dev_can_pci.c) discovers PCI devices, maps BARs, handles IRQ pulses, and publishes `/dev/can*`. The historical MIOe-3680 capture shows the target chain, and the host suite also covers emulated Kvaser IRQ gating. |
 | Design | The CLI, Node analyzer, offline evidence viewer, and [driver codelab](codelab-qnx-pci-driver.md) let reviewers move from a received frame to its register and driver path. |
 | Potential Impact | Teams learning or developing QNX CAN drivers can exercise PCI discovery, receive filtering, and Bus-Off recovery in stock QEMU before acquiring hardware. Emulator timings are not hardware benchmarks. |
-| Innovation & AI Creativity | The same portable register core can be tested against a small host emulator and driven by native QNX PCI and interrupt APIs in the guest; the archived Bus-Off test shows a refusal followed by recovered traffic. |
+| Innovation & AI Creativity | IronBus Sentinel learns each CAN ID's period, DLCs, byte envelope and rolling counters from live QNX traffic, then flags injection, floods, spoofing and fuzzing with plain-language reasons: 85/85 attack frames caught and 0 false alarms on 1,259 clean frames in the seeded test bus ([scorecard](https://github.com/himanshu748/dev-can-pci/blob/main/evidence/ids-scorecard.json)). The attack drill pushes those attacks through the real QNX PCI interrupt path. |
 
 | Artifact | What it verifies | Scope / Status |
 |---|---|---|
