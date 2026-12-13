@@ -129,7 +129,19 @@ for (const [name, make] of Object.entries(ATTACKS)) {
   scorecard.late_slow_ecu = { first_frame_index: firstSlow, false_positives: withMin.fp, false_positives_without_time_window: withoutMin.fp };
 }
 
-// 4. TX frames are never judged, learning returns null, reset clears state.
+// 4. A byte that climbs in steps and falls back to a base value that is not a power-of-two wrap
+//    (here 40, 47, 54, 41, ...) is not a rolling counter and must not raise counter alarms.
+{
+  const frames = [];
+  for (let i = 0; i < 400; i++) {
+    frames.push({ ch: 0, dir: 'rx', id: '0x1b0', id_num: 0x1b0, eff: false, rtr: false, dlc: 2, data: hex([0x00, 40 + ((i * 7) % 20)]), timestamp_ns: i * 20e6, attack: null });
+  }
+  const r = run(inject(frames, []), { learnFrames: 100, learnMinMs: 0 });
+  assert.equal(r.fp, 0, `drifting byte treated as a counter: ${JSON.stringify(r.summary.alerts.slice(0, 2))}`);
+  scorecard.non_counter_drift = { scored_frames: r.tn + r.fp, false_positives: r.fp };
+}
+
+// 5. TX frames are never judged, learning returns null, reset clears state.
 {
   const s = new Sentinel({ learnFrames: 1, learnMinMs: 0 });
   assert.equal(s.observe({ ch: 0, dir: 'tx', id: '0x1', id_num: 1, dlc: 0, data: '', timestamp_ns: 1 }), null);

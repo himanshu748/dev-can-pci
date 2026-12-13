@@ -394,6 +394,8 @@
   // IronBus Sentinel (web/ids.js): learned intrusion detection over received frames.
   const sentinel = typeof IronBusSentinel !== 'undefined' ? new IronBusSentinel.Sentinel() : null;
 
+  const IDS_LABELS = { unknown_id: 'Unknown ID', flood: 'Flood', dlc_change: 'Length change', payload: 'Payload drift', counter: 'Counter jump' };
+
   function renderSentinel() {
     if (!sentinel) return;
     const sum = sentinel.summary();
@@ -414,7 +416,7 @@
     list.innerHTML = sum.alerts
       .slice(-40)
       .reverse()
-      .map((a) => `<li class="${a.score >= 3 ? 'sev-high' : ''}">#${esc(a.gw_seq)} can${esc(a.ch)} ${esc(a.id)} score ${esc(a.score)}: ${a.reasons.map((r) => esc(r.text)).join('; ')}</li>`)
+      .map((a) => `<li class="${a.score >= 3 ? 'sev-high' : ''}"><span class="ids-meta">#${esc(a.gw_seq)} · can${esc(a.ch)} · ${esc(a.id)} · score ${esc(a.score)}</span>${a.reasons.map((r) => `<span class="ids-reason"><b class="ids-kind ids-${esc(r.kind)}">${esc(IDS_LABELS[r.kind] || r.kind)}</b>${esc(r.text)}</span>`).join('')}</li>`)
       .join('');
   }
 

@@ -950,3 +950,13 @@ table.stream-table tbody tr:hover {
   border-left: none;
   background: none;
 }
+
+/* IronBus Sentinel: explainer steps and labelled alerts */
+.ids-steps{margin:0 0 12px;padding-left:20px;color:var(--text-dim);display:grid;gap:4px;font-size:13px}
+.ids-steps strong{color:var(--text,#e6edf3)}
+.ids-alerts .ids-meta{display:block;font-size:11px;opacity:.7;margin-bottom:2px}
+.ids-alerts .ids-reason{display:block}
+.ids-kind{display:inline-block;font:600 10px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;text-transform:uppercase;letter-spacing:.04em;border-radius:4px;padding:0 6px;margin-right:6px;border:1px solid currentColor}
+.ids-unknown_id,.ids-flood{color:#ff6b6b}
+.ids-dlc_change,.ids-counter{color:#f5b041}
+.ids-payload{color:#5dade2}
