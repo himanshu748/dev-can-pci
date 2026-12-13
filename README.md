@@ -4,7 +4,7 @@
 
 **IronBus** is a QNX OS 8.0 PCI CAN driver for stock QEMU. A QNX interrupt pulse wakes a priority-scheduled thread to drain the emulated SJA1000 receive FIFO promptly. Applications get a familiar `/dev/can*` interface; developers can trace frames from PCI registers to user space without a physical board or QEMU patches, and a learned intrusion detector (IronBus Sentinel) flags injected, flooded and spoofed frames as they arrive.
 
-[QNX demo (1:02)](https://youtu.be/pHiZ1Pk3DxY) · [Walkthrough with Sentinel (1:56)](docs/media/ironbus-walkthrough.mp4) · [Devpost](https://devpost.com/software/ironbus) · [Driver codelab](docs/codelab-qnx-pci-driver.md)
+[QNX demo (1:02)](https://youtu.be/pHiZ1Pk3DxY) · [Walkthrough with Sentinel (1:56)](docs/media/ironbus-walkthrough.mp4) · [Judge proof and limits](PROOF.md) · [Devpost](https://devpost.com/software/ironbus) · [Driver codelab](docs/codelab-qnx-pci-driver.md)
 
 > **Target at a glance:** QNX SDP 8.0 / QNX OS 8.0.0 (`x86pc`) · stock `qemu-system-x86_64` 10.0.13, machine `pc-i440fx-6.2`, device `mioe3680_pci` · toolchain `qcc -Vgcc_ntox86_64` + `mkqnximage --type=qemu --arch=x86_64`.
 
