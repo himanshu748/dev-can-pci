@@ -4,7 +4,7 @@
 
 **IronBus** is a QNX OS 8.0 PCI CAN driver for stock QEMU. A QNX interrupt pulse wakes a priority-scheduled thread to drain the emulated SJA1000 receive FIFO promptly. Applications get a familiar `/dev/can*` interface; developers can trace frames from PCI registers to user space without a physical board or QEMU patches, and a learned intrusion detector (IronBus Sentinel) flags injected, flooded and spoofed frames as they arrive.
 
-[QNX demo (1:02)](https://youtu.be/pHiZ1Pk3DxY) · [Walkthrough with Sentinel (1:56)](docs/media/ironbus-walkthrough.mp4) · [Judge proof and limits](PROOF.md) · [Devpost](https://devpost.com/software/ironbus) · [Driver codelab](docs/codelab-qnx-pci-driver.md)
+[QNX demo (1:02)](https://youtu.be/pHiZ1Pk3DxY) · [Walkthrough with Sentinel (1:56)](https://youtu.be/HF94hHdYMKw) · [Judge proof and limits](PROOF.md) · [Devpost](https://devpost.com/software/ironbus) · [Driver codelab](docs/codelab-qnx-pci-driver.md)
 
 > **Target at a glance:** QNX SDP 8.0 / QNX OS 8.0.0 (`x86pc`) · stock `qemu-system-x86_64` 10.0.13, machine `pc-i440fx-6.2`, device `mioe3680_pci` · toolchain `qcc -Vgcc_ntox86_64` + `mkqnximage --type=qemu --arch=x86_64`.
 
@@ -187,7 +187,7 @@ For manual guest commands, see [the codelab's interactive CLI checks](docs/codel
 - **Driver ABI & Hardware Map:** [docs/driver-api.md](docs/driver-api.md)
 - **Offline Evidence Viewer:** Download [the self-contained HTML file](web/evidence.html) and open it in a browser.
 - **Demo Video (YouTube, 1:02):** https://youtu.be/pHiZ1Pk3DxY
-- **Walkthrough video (1:56):** [docs/media/ironbus-walkthrough.mp4](docs/media/ironbus-walkthrough.mp4). It replays the 2026-12-08 QNX console and capture, then shows Sentinel on the synthetic demo bus. Those Sentinel clips are labelled as not QNX on screen.
+- **Walkthrough video (YouTube, 1:56):** https://youtu.be/HF94hHdYMKw ([MP4](docs/media/ironbus-walkthrough.mp4)). It replays the 2026-12-08 QNX console and capture, then shows Sentinel on the synthetic demo bus. Those Sentinel clips are labelled as not QNX on screen.
 - **Devpost Draft & Demo Script:** [docs/DEVPOST.md](docs/DEVPOST.md) and [docs/VIDEO_SHOTLIST.md](docs/VIDEO_SHOTLIST.md)
 
 ## AI assistance and trademarks
