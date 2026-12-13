@@ -46,6 +46,12 @@
     return m;
   }
 
+  // A counter's change is its step, or 2-3 steps when frames were dropped (the scorer allows the same).
+  function stepFits(step, d, m) {
+    if (step === undefined || step === null) return true;
+    return [1, 2, 3].some((k) => (step * k) % m === d % m);
+  }
+
   class Sentinel {
     constructor(opts = {}) {
       this.opts = { ...DEFAULTS, ...opts };
@@ -98,9 +104,9 @@
             // not a counter, so it gets the payload envelope instead of sequence checks.
             p.wrapped[i] = true;
             const m = modulus(Math.max(p.max[i], p.last[i]));
-            if (p.step[i] !== undefined && p.step[i] !== null && (b - p.last[i] + m) % m !== p.step[i] % m) p.step[i] = null;
+            if (!stepFits(p.step[i], (b - p.last[i] + m) % m, m)) p.step[i] = null;
           } else if (p.step[i] === undefined) p.step[i] = b - p.last[i];
-          else if (p.step[i] !== b - p.last[i]) p.step[i] = null;
+          else if (!stepFits(p.step[i], b - p.last[i], 256)) p.step[i] = null;
           if (b > p.max[i]) p.max[i] = b;
           if (b < p.min[i]) p.min[i] = b;
           if (p.konst[i] !== b) p.konst[i] = null;

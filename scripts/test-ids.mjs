@@ -141,7 +141,29 @@ for (const [name, make] of Object.entries(ATTACKS)) {
   scorecard.non_counter_drift = { scored_frames: r.tn + r.fp, false_positives: r.fp };
 }
 
-// 5. TX frames are never judged, learning returns null, reset clears state.
+// 5. Frames dropped while learning (including at a wrap, 255 -> 1) must not stop a +1 counter from
+//    being learned, so a later out-of-sequence value is still caught as a counter jump.
+{
+  const frames = [];
+  let c = 200;
+  for (let i = 0; i < 300; i++) {
+    c = (c + 1) % 256;
+    if (i % 37 === 0 || c === 0) continue; // dropped frames, one of them right at the wrap
+    frames.push({ ch: 0, dir: 'rx', id: '0x2c0', id_num: 0x2c0, eff: false, rtr: false, dlc: 2, data: hex([0x11, c]), timestamp_ns: i * 10e6, attack: null });
+  }
+  const learnFrames = frames.length;
+  const t = frames[frames.length - 1].timestamp_ns;
+  const last = c;
+  frames.push({ ch: 0, dir: 'rx', id: '0x2c0', id_num: 0x2c0, eff: false, rtr: false, dlc: 2, data: hex([0x11, (last + 1) % 256]), timestamp_ns: t + 10e6, attack: null });
+  frames.push({ ch: 0, dir: 'rx', id: '0x2c0', id_num: 0x2c0, eff: false, rtr: false, dlc: 2, data: hex([0x11, (last + 40) % 256]), timestamp_ns: t + 20e6, attack: 'counter' });
+  const r = run(inject(frames, []), { learnFrames, learnMinMs: 0 });
+  assert.equal(r.fp, 0, `counter with dropped frames raised false alarms: ${JSON.stringify(r.summary.alerts.slice(0, 2))}`);
+  assert.equal(r.byAttack.counter?.detected, 1, 'counter jump after lossy learning was missed');
+  assert.equal(r.summary.alerts[0].reasons[0].kind, 'counter');
+  scorecard.counter_with_dropped_frames = { false_positives: r.fp, jump_detected: r.byAttack.counter.detected === 1 };
+}
+
+// 6. TX frames are never judged, learning returns null, reset clears state.
 {
   const s = new Sentinel({ learnFrames: 1, learnMinMs: 0 });
   assert.equal(s.observe({ ch: 0, dir: 'tx', id: '0x1', id_num: 1, dlc: 0, data: '', timestamp_ns: 1 }), null);

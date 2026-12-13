@@ -43,5 +43,9 @@
   "non_counter_drift": {
     "scored_frames": 300,
     "false_positives": 0
+  },
+  "counter_with_dropped_frames": {
+    "false_positives": 0,
+    "jump_detected": true
   }
 }
