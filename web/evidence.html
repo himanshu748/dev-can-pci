@@ -349,6 +349,8 @@
       </div>
     </div>
     <div class="actions">
+      <a class="btn" href="https://youtu.be/pHiZ1Pk3DxY" target="_blank" rel="noopener">QNX Demo (1:02)</a>
+      <a class="btn" href="https://github.com/himanshu748/dev-can-pci/blob/main/docs/codelab-qnx-pci-driver.md" target="_blank" rel="noopener">Driver Codelab</a>
       <label class="btn btn-primary" for="file-input">Load run.json</label>
       <input id="file-input" type="file" accept=".json,application/json" style="display:none;">
       <button id="btn-reset-embedded" class="btn" type="button">Show Embedded Data</button>
@@ -357,6 +359,43 @@
   </header>
 
   <main>
+    <section aria-label="Judge showcase summary" style="margin:0 0 18px;padding:18px 20px;background:var(--surface);border:1px solid var(--border);border-radius:12px;">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px;">
+        <div>
+          <div style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--cyan);">QNX OS 8.0 · Low-Level Software · Best Use of QNX-specific Technologies · Best Codelab / Tutorial</div>
+          <h2 style="margin:4px 0 0;font-size:18px;">Latest Verified Results (2026-12-08 QNX Captures + IronBus Sentinel)</h2>
+        </div>
+        <div style="font-size:13px;display:flex;gap:12px;flex-wrap:wrap;">
+          <a href="https://github.com/himanshu748/dev-can-pci/blob/main/PROOF.md" target="_blank" rel="noopener">Judge Proof</a>
+          <a href="https://github.com/himanshu748/dev-can-pci/blob/main/docs/media/ironbus-walkthrough.mp4" target="_blank" rel="noopener">1:56 Walkthrough (Sentinel)</a>
+          <a href="https://devpost.com/software/ironbus" target="_blank" rel="noopener">Devpost</a>
+        </div>
+      </div>
+      <div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));">
+        <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;">
+          <div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;">MIOe-3680 (2026-12-08)</div>
+          <div style="font-size:18px;font-weight:700;color:var(--green);margin-top:2px;">7 / 7 Passed</div>
+          <div style="font-size:12px;color:var(--text-dim);margin-top:2px;">100/100 frames · IRQ p50 83 µs, p99 358 µs · Bus-Off 63 µs</div>
+        </div>
+        <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;">
+          <div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;">Kvaser PCICANx (2026-12-08)</div>
+          <div style="font-size:18px;font-weight:700;color:var(--green);margin-top:2px;">7 / 7 Passed</div>
+          <div style="font-size:12px;color:var(--text-dim);margin-top:2px;">100/100 frames · Bus-Off recovery 66 µs · stock QEMU</div>
+        </div>
+        <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;">
+          <div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;">IronBus Sentinel (IDS)</div>
+          <div style="font-size:18px;font-weight:700;color:var(--cyan);margin-top:2px;">85 / 85 Caught</div>
+          <div style="font-size:12px;color:var(--text-dim);margin-top:2px;">0 false alarms on 1,259 clean frames · unsupervised in browser</div>
+        </div>
+        <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;">
+          <div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;">Driver Codelab</div>
+          <div style="font-size:18px;font-weight:700;color:var(--violet);margin-top:2px;">8-Step Guide</div>
+          <div style="font-size:12px;color:var(--text-dim);margin-top:2px;">QEMU PCI CAN &rarr; <code>InterruptAttachEvent</code> &rarr; <code>/dev/can*</code></div>
+        </div>
+      </div>
+      <p style="margin:10px 0 0;font-size:12px;color:var(--text-muted);">Note: the embedded viewer below displays the pinned 2026-12-05 MIOe-3680 capture; drag and drop <code>evidence/run-2026-12-08.json</code> or <code>evidence/run-2026-12-08-kvaser.json</code> to inspect the newer runs interactively. Emulator timings are not hardware benchmarks; Sentinel has run on the synthetic demo bus so far.</p>
+    </section>
+
     <div id="dropzone" class="dropzone" tabindex="0">
       <span>Drag and drop a <code>run.json</code> file from <code>./scripts/verify-qnx.sh</code> anywhere on this bar, or click <strong>Load run.json</strong>.</span>
       <span id="source-label" class="mono">Source: embedded-evidence</span>
