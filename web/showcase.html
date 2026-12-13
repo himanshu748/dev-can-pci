@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>IronBus — QNX OS 8.0 PCI CAN Hardware Driver &amp; Sentinel IDS</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23120e07'/><path d='M7 11h18M7 16h14M7 21h18' stroke='%23f59e0b' stroke-width='2.6' stroke-linecap='round'/></svg>" />
+<style>
+  :root{
+    --bg:#09090d;--surface:#12131c;--surface2:#1a1c29;--border:#272a3d;--border-hi:#3b405c;
+    --text:#f1f5f9;--muted:#94a3b8;--accent:#f59e0b;--accent-bg:rgba(245,158,11,.12);
+    --ok:#34d399;--crit:#f87171;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+    --sans:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);line-height:1.6;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  code{font-family:var(--mono);font-size:.9em;background:rgba(148,163,184,.1);padding:2px 6px;border-radius:6px;color:#e2e8f0}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+
+  header{position:sticky;top:0;z-index:30;background:rgba(9,9,13,.9);backdrop-filter:blur(14px);border-bottom:1px solid var(--border)}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0 8px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px}
+  .brand-dot{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent)}
+  .pill{font:600 11px/1 var(--mono);padding:4px 9px;border-radius:999px;border:1px solid var(--border-hi);color:var(--accent);background:var(--accent-bg);white-space:nowrap}
+  .pill.ok{color:var(--ok);border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.1)}
+  .top-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px}
+  .top-actions a{color:var(--muted);padding:5px 10px;border-radius:8px;border:1px solid transparent}
+  .top-actions a:hover{color:var(--text);border-color:var(--border);text-decoration:none}
+
+  .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin-top:4px}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{appearance:none;background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);padding:10px 14px;font:600 13.5px/1.2 var(--sans);cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:7px}
+  .tab:hover{color:var(--text)}
+  .tab.active{color:#fff;border-bottom-color:var(--accent)}
+  .tab .num{font:600 11px/1 var(--mono);color:var(--accent);opacity:.85}
+
+  main{padding:32px 0 48px;min-height:72vh}
+  .view{display:none;animation:fadeIn .18s ease}
+  .view.active{display:block}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+  .sec-head{margin-bottom:24px;padding-bottom:16px;border-bottom:1px solid var(--border)}
+  .eyebrow{font:600 11.5px/1 var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--accent);margin-bottom:8px}
+  .sec-head h2{margin:0 0 8px;font-size:clamp(24px,3.6vw,36px);line-height:1.15;letter-spacing:-.025em}
+  .sec-head p{margin:0;max-width:740px;color:var(--muted);font-size:15px}
+
+  .hero-box{background:radial-gradient(900px 320px at 15% -10%,rgba(245,158,11,.14),transparent 60%),var(--surface);border:1px solid var(--border);border-radius:20px;padding:30px;margin-bottom:24px}
+  .hero-box h1{margin:0 0 12px;font-size:clamp(26px,4vw,40px);line-height:1.12;letter-spacing:-.03em}
+  .hero-box p.lead{margin:0 0 20px;max-width:760px;color:#cbd5e1;font-size:15.5px}
+  .cta-row{display:flex;gap:10px;flex-wrap:wrap}
+  .btn-primary{background:var(--accent);color:#1a1102;border:1px solid var(--accent);border-radius:10px;padding:10px 16px;font:700 13.5px/1 var(--sans);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  .btn-primary:hover{filter:brightness(1.08);text-decoration:none}
+  .btn-ghost{background:var(--surface2);color:var(--text);border:1px solid var(--border-hi);border-radius:10px;padding:10px 16px;font:600 13.5px/1 var(--sans);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  .btn-ghost:hover{border-color:var(--accent);text-decoration:none}
+
+  .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:24px}
+  .kpi{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px 18px}
+  .kpi .lbl{font:600 11px/1.2 var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
+  .kpi .val{font:700 24px/1.2 var(--mono);margin-top:8px;color:#fff}
+  .kpi .sub{font-size:12.5px;color:var(--muted);margin-top:4px}
+
+  .grid2{display:grid;grid-template-columns:1.3fr 1fr;gap:18px;margin-bottom:22px}
+  .grid2-eq{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:22px}
+  .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:22px}
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px;min-width:0}
+  .panel h3{margin:0 0 10px;font-size:16px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .panel p{margin:0 0 10px;font-size:13.5px;color:var(--muted)}
+  .panel p:last-child{margin-bottom:0}
+
+  .video-wrap{position:relative;width:100%;padding-top:56.25%;border-radius:14px;overflow:hidden;border:1px solid var(--border);background:#000}
+  .video-wrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+
+  .flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:22px}
+  .node{background:var(--surface);border:1px solid var(--border);border-top:3px solid var(--accent);border-radius:14px;padding:16px}
+  .node .tag{font:600 11px var(--mono);color:var(--accent);margin-bottom:6px;display:block}
+  .node h4{margin:0 0 6px;font-size:15px}
+  .node p{margin:0;font-size:13px;color:var(--muted)}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:top}
+  th{font:600 11px var(--mono);text-transform:uppercase;color:var(--muted)}
+
+  .pager{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:28px;padding-top:18px;border-top:1px solid var(--border);flex-wrap:wrap}
+  footer{padding:24px 0 36px;color:var(--muted);font-size:12.5px;border-top:1px solid var(--border)}
+
+  @media(max-width:900px){.kpis,.flow,.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2,.grid2-eq{grid-template-columns:1fr}}
+  @media(max-width:540px){.kpis,.flow,.grid3{grid-template-columns:1fr}.hero-box{padding:20px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>IronBus</span>
+        <span class="pill ok">QNX OS 8.0 Verified</span>
+        <span class="pill">Low-Level Software</span>
+      </div>
+      <div class="top-actions">
+        <a href="analyzer.html">Bus Analyzer</a>
+        <a href="evidence.html">Register Viewer</a>
+        <a href="https://github.com/qnx/codelabs/pull/145" target="_blank" rel="noopener">Codelab PR #145</a>
+        <a href="https://github.com/himanshu748/dev-can-pci" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="IronBus sections">
+      <button class="tab active" data-tab="overview" role="tab" aria-selected="true"><span class="num">01</span>Overview</button>
+      <button class="tab" data-tab="tools" role="tab" aria-selected="false"><span class="num">02</span>Live Tools</button>
+      <button class="tab" data-tab="evidence" role="tab" aria-selected="false"><span class="num">03</span>QNX 8.0 Captures</button>
+      <button class="tab" data-tab="architecture" role="tab" aria-selected="false"><span class="num">04</span>Driver &amp; Codelab</button>
+      <button class="tab" data-tab="rubric" role="tab" aria-selected="false"><span class="num">05</span>Judge Rubric</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- 01 OVERVIEW -->
+  <section id="view-overview" class="view active" role="tabpanel">
+    <div class="hero-box">
+      <div class="eyebrow">QNX Global Hackathon · Low-Level Software · Best Codelab / Tutorial</div>
+      <h1>Register-Level QNX OS 8.0 PCI CAN Hardware Driver &amp; Sentinel IDS.</h1>
+      <p class="lead">
+        IronBus (<code>dev-can-pci</code>) is a clean-room QNX OS 8.0 PCI SJA1000 CAN driver and <code>/dev/can*</code> resource manager verified on two distinct QEMU PCI cards (Advantech MIOe-3680 and Kvaser PCIcan-Q), paired with the <strong>IronBus Sentinel</strong> on-device CAN intrusion detector (85/85 attacks caught, 0 false alarms).
+      </p>
+      <div class="cta-row">
+        <button class="btn-primary" data-goto="tools">Open Interactive Tools →</button>
+        <button class="btn-ghost" data-goto="evidence">Inspect Both 7/7 QNX Captures</button>
+        <a class="btn-ghost" href="https://github.com/qnx/codelabs/pull/145" target="_blank" rel="noopener">Codelab PR #145</a>
+      </div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="lbl">Dual-Card QNX Proof</div><div class="val">7/7 + 7/7</div><div class="sub">MIOe-3680 &amp; Kvaser PCIcan-Q</div></div>
+      <div class="kpi"><div class="lbl">Sentinel IDS</div><div class="val">85 / 85</div><div class="sub">100% caught · 0 false alarms</div></div>
+      <div class="kpi"><div class="lbl">Hardware Access</div><div class="val">BAR + IRQ</div><div class="sub">pci-server · mmap_device_io</div></div>
+      <div class="kpi"><div class="lbl">QNX Codelab</div><div class="val">PR #145</div><div class="sub">8-step PCI CAN driver guide</div></div>
+    </div>
+
+    <div class="grid2">
+      <div class="panel">
+        <h3><span>1:56 Public Walkthrough Video</span><a class="pill" href="https://youtu.be/HF94hHdYMKw" target="_blank" rel="noopener">YouTube</a></h3>
+        <div class="video-wrap">
+          <iframe src="https://www.youtube.com/embed/HF94hHdYMKw" title="IronBus QNX OS 8.0 Walkthrough" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3><span>Why IronBus Stands Out</span><span class="pill ok">Verified 2026-12-08</span></h3>
+        <p><strong>True register-level driver:</strong> Discovers PCI devices via QNX <code>pci-server</code>, maps SJA1000 PeliCAN registers, attaches hardware IRQs, and serves POSIX <code>/dev/can0</code> &amp; <code>/dev/can1</code>.</p>
+        <p><strong>Two PCI board families verified:</strong> Both Advantech MIOe-3680 and Kvaser PCIcan-Q pass all 7/7 live QNX OS 8.0.0 verification checks.</p>
+        <p><strong>IronBus Sentinel IDS:</strong> Detects DoS floods, ID spoofing, replay, and cadence anomalies at 85/85 recall with zero false positives.</p>
+      </div>
+    </div>
+
+    <div class="pager">
+      <span class="pill">Section 1 of 5 · Overview</span>
+      <button class="btn-primary" data-goto="tools">Next: 02 · Live Tools →</button>
+    </div>
+  </section>
+
+  <!-- 02 LIVE TOOLS -->
+  <section id="view-tools" class="view" role="tabpanel">
+    <div class="sec-head">
+      <div class="eyebrow">02 / Interactive Engineering Tools</div>
+      <h2>Inspect Live SJA1000 Registers, Latency Histograms &amp; CAN Traffic</h2>
+      <p>Both interactive browser tools work standalone with embedded QNX OS 8.0.0 data or any <code>run.json</code> from <code>./scripts/verify-qnx.sh</code>.</p>
+    </div>
+
+    <div class="grid3">
+      <div class="panel">
+        <h3><span>Offline Register &amp; Evidence Viewer</span><span class="pill ok">run.json</span></h3>
+        <p>Inspect the full SJA1000 32-register PeliCAN matrix, IRQ counts, round-trip latency histograms, and 7/7 check logs from QNX OS 8.0.0.</p>
+        <a class="btn-primary" href="evidence.html" style="margin-top:8px">Open evidence.html →</a>
+      </div>
+      <div class="panel">
+        <h3><span>Live Bus Analyzer &amp; Sentinel UI</span><span class="pill">85/85 IDS</span></h3>
+        <p>Explore decoded CAN frames, live bus load, and IronBus Sentinel anomaly alerts across spoofing, flood, and timing-drift scenarios.</p>
+        <a class="btn-primary" href="analyzer.html" style="margin-top:8px">Open analyzer.html →</a>
+      </div>
+      <div class="panel">
+        <h3><span>8-Step PCI Driver Codelab</span><span class="pill">PR #145</span></h3>
+        <p>Step-by-step tutorial submitted to <code>qnx/codelabs</code> teaching QNX PCI discovery, BAR mapping, IRQ pulses, and SJA1000 framing.</p>
+        <a class="btn-primary" href="https://github.com/qnx/codelabs/pull/145" target="_blank" rel="noopener" style="margin-top:8px">View qnx/codelabs#145 →</a>
+      </div>
+    </div>
+
+    <div class="pager">
+      <button class="btn-ghost" data-goto="overview">← 01 · Overview</button>
+      <button class="btn-primary" data-goto="evidence">Next: 03 · QNX 8.0 Captures →</button>
+    </div>
+  </section>
+
+  <!-- 03 QNX 8.0 CAPTURES -->
+  <section id="view-evidence" class="view" role="tabpanel">
+    <div class="sec-head">
+      <div class="eyebrow">03 / Verified Hardware-Model Captures</div>
+      <h2>Two Distinct PCI CAN Boards Verified 7/7 on QNX OS 8.0.0</h2>
+      <p>Captured <code>2026-12-08</code> on stock QEMU PCI SJA1000 devices with zero stubbing in the QNX driver path.</p>
+    </div>
+
+    <div class="panel">
+      <h3><span>2026-12-08 QNX OS 8.0.0 Capture Matrix</span><a class="pill" href="https://github.com/himanshu748/dev-can-pci/blob/main/PROOF.md" target="_blank" rel="noopener">Full PROOF.md</a></h3>
+      <table>
+        <thead><tr><th>PCI Card Model</th><th>Checks Passed</th><th>Verified Capabilities</th><th>Evidence</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Advantech MIOe-3680</strong></td><td><strong>7 / 7</strong></td><td>Dual-port SJA1000 discovery, BAR mapping, IRQ attach, loopback &amp; cross-port TX/RX, <code>devctl</code> stats</td><td><a href="evidence.html">Open register dump</a></td></tr>
+          <tr><td><strong>Kvaser PCIcan-Q</strong></td><td><strong>7 / 7</strong></td><td>Quad-channel PCI probe, SJA1000 PeliCAN init, frame integrity, error counters, clean detach</td><td><a href="https://github.com/himanshu748/dev-can-pci/blob/main/PROOF.md" target="_blank" rel="noopener">View capture</a></td></tr>
+          <tr><td><strong>IronBus Sentinel IDS</strong></td><td><strong>85 / 85</strong></td><td>DoS flood, spoofed ID, replay, and cadence-drift detection with <strong>0 false alarms</strong></td><td><a href="analyzer.html">Launch Analyzer</a></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="pager">
+      <button class="btn-ghost" data-goto="tools">← 02 · Live Tools</button>
+      <button class="btn-primary" data-goto="architecture">Next: 04 · Driver &amp; Codelab →</button>
+    </div>
+  </section>
+
+  <!-- 04 ARCHITECTURE -->
+  <section id="view-architecture" class="view" role="tabpanel">
+    <div class="sec-head">
+      <div class="eyebrow">04 / Low-Level Driver Stack</div>
+      <h2>From QNX PCI Server to POSIX <code>/dev/can*</code> &amp; Sentinel IDS</h2>
+      <p>Clean separation between board-specific PCI BAR/IRQ glue, SJA1000 PeliCAN register core, and the QNX resource manager.</p>
+    </div>
+
+    <div class="flow">
+      <div class="node"><span class="tag">Layer 1 · PCI</span><h4>pci-server Probe</h4><p>Discovers vendor/device IDs, claims BAR memory/IO windows, and maps SJA1000 registers safely.</p></div>
+      <div class="node"><span class="tag">Layer 2 · IRQ</span><h4>InterruptAttachEvent</h4><p>Delivers hardware interrupts as QNX pulses to the driver worker thread without busy-waiting.</p></div>
+      <div class="node"><span class="tag">Layer 3 · ResMgr</span><h4>/dev/can0..N</h4><p>Exposes standard POSIX <code>open/read/write/devctl</code> + ring-buffered CAN frames to user apps.</p></div>
+      <div class="node"><span class="tag">Layer 4 · IDS</span><h4>IronBus Sentinel</h4><p>Real-time per-ID cadence and payload anomaly scorer catching 85/85 injected bus attacks.</p></div>
+    </div>
+
+    <div class="pager">
+      <button class="btn-ghost" data-goto="evidence">← 03 · QNX 8.0 Captures</button>
+      <button class="btn-primary" data-goto="rubric">Next: 05 · Judge Rubric →</button>
+    </div>
+  </section>
+
+  <!-- 05 JUDGE RUBRIC -->
+  <section id="view-rubric" class="view" role="tabpanel">
+    <div class="sec-head">
+      <div class="eyebrow">05 / Judge Evaluation Map</div>
+      <h2>QNX Global Hackathon Rubric Alignment</h2>
+      <p>Mapped directly to Low-Level Software, Best Use of QNX-specific Tech, and Best Codelab / Tutorial.</p>
+    </div>
+
+    <div class="grid2-eq">
+      <div class="panel"><h3><span>Technological Implementation</span><span class="pill">Bare-Metal Registers</span></h3><p>Genuine register-level SJA1000 PCI driver on QNX OS 8.0 (<code>pci-server</code>, BAR/IRQ, <code>resmgr_attach</code>), verified 7/7 on both MIOe-3680 and Kvaser PCIcan-Q.</p></div>
+      <div class="panel"><h3><span>Design &amp; Usability</span><span class="pill">Interactive Tools</span></h3><p>Sectioned showcase + offline SJA1000 register-matrix viewer (<code>evidence.html</code>) + live CAN analyzer (<code>analyzer.html</code>) + 8-step driver codelab.</p></div>
+      <div class="panel"><h3><span>Potential Impact</span><span class="pill">Open Driver + Guide</span></h3><p>Gives QNX 8.0 developers an open-source, MIT-licensed PCI CAN reference driver and reproducible QEMU test harness (<a href="https://github.com/qnx/codelabs/pull/145" target="_blank" rel="noopener">PR #145</a>).</p></div>
+      <div class="panel"><h3><span>Innovation &amp; AI Creativity</span><span class="pill">Sentinel IDS</span></h3><p>Pairs low-level kernel driver engineering with lightweight on-device CAN intrusion detection (85/85 attacks caught, 0 false alarms).</p></div>
+    </div>
+
+    <div class="pager">
+      <button class="btn-ghost" data-goto="architecture">← 04 · Driver &amp; Codelab</button>
+      <a class="btn-primary" href="https://github.com/himanshu748/dev-can-pci" target="_blank" rel="noopener">Open GitHub Repository →</a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    IronBus · MIT License · QNX Global Hackathon (Low-Level Software) · <a href="https://github.com/himanshu748/dev-can-pci" target="_blank" rel="noopener">GitHub</a> · <a href="https://devpost.com/software/ironbus" target="_blank" rel="noopener">Devpost</a> · <a href="https://youtu.be/HF94hHdYMKw" target="_blank" rel="noopener">YouTube (1:56)</a>
+  </div>
+</footer>
+
+<script>
+const tabs = document.querySelectorAll('.tab[data-tab]');
+const views = document.querySelectorAll('.view');
+function setTab(id, pushHash = true) {
+  if (!document.getElementById('view-' + id)) id = 'overview';
+  tabs.forEach(t => {
+    const on = t.dataset.tab === id;
+    t.classList.toggle('active', on);
+    t.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  views.forEach(v => v.classList.toggle('active', v.id === 'view-' + id));
+  if (pushHash) history.replaceState(null, '', '#' + id);
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+tabs.forEach(t => t.addEventListener('click', () => setTab(t.dataset.tab)));
+document.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => setTab(b.dataset.goto)));
+if (location.hash) setTab(location.hash.slice(1), false);
+window.addEventListener('hashchange', () => setTab(location.hash.slice(1) || 'overview', false));
+</script>
+</body>
+</html>
