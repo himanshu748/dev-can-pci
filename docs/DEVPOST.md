@@ -125,7 +125,10 @@ Every real hardware catch below was verified directly against upstream QEMU `hw/
 - **Codelab:** https://github.com/himanshu748/dev-can-pci/blob/main/docs/codelab-qnx-pci-driver.md
 - **Offline Evidence Report:** https://github.com/himanshu748/dev-can-pci/blob/main/web/evidence.html (Verified live QNX 8.0 capture, 7/7 checks)
 - **Demo Video (YouTube, 1:02):** https://youtu.be/pHiZ1Pk3DxY
-- **Walkthrough with Sentinel (1:56, ready for YouTube):** https://github.com/himanshu748/dev-can-pci/blob/main/docs/media/ironbus-walkthrough.mp4
+- **Walkthrough with Sentinel (YouTube, 1:56, Devpost video):** https://youtu.be/HF94hHdYMKw
+- **Live showcase:** https://himanshu748.github.io/dev-can-pci/
+- **Codelab PR to qnx/codelabs:** https://github.com/qnx/codelabs/pull/145
+- **Release v1.0.0:** https://github.com/himanshu748/dev-can-pci/releases/tag/v1.0.0
 
 ## Walkthrough chapters (`docs/media/ironbus-walkthrough.mp4`, 1:56)
 

@@ -2,7 +2,7 @@
 
 A QNX OS 8.0 PCI CAN driver for stock QEMU's SJA1000 cards, plus a learned CAN intrusion detector in the analyzer.
 
-[QNX demo (1:02)](https://youtu.be/pHiZ1Pk3DxY) · [Walkthrough with Sentinel (1:56)](docs/media/ironbus-walkthrough.mp4) · [Driver codelab](docs/codelab-qnx-pci-driver.md)
+[QNX demo (1:02)](https://youtu.be/pHiZ1Pk3DxY) · [Walkthrough with Sentinel (1:56)](https://youtu.be/HF94hHdYMKw) · [Driver codelab](docs/codelab-qnx-pci-driver.md)
 
 | Claim | Evidence | How to verify |
 | --- | --- | --- |
