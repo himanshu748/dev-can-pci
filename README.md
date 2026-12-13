@@ -88,10 +88,20 @@ Measured on a seeded synthetic bus of four periodic ECUs with ±5% jitter and co
 | Spoofed body-status frame | 10 | 10 | 0 |
 | Fuzzing (random DLC and payload) | 15 | 15 | 0 |
 | Slow ECU (1.5 s period) first seen after 200 frames | 0 | n/a | 0 (27 without the 2 s minimum) |
+| Byte that climbs and falls back (not a counter) | 0 | n/a | 0 |
 
 Genuine frames that land right next to an attack frame on the same ID can also be flagged, because the pair together breaks the learned period; the scorecard counts those separately as `collateral_alerts`.
 
 Run it: `node scripts/test-ids.mjs` (CI runs it on every push).
+
+Try it in the analyzer without a QNX guest (two terminals):
+
+```sh
+node scripts/demo-gateway.mjs                              # synthetic bus, reports itself as DEMO, not QNX
+QNX_URL=http://127.0.0.1:8080 node web/server.mjs         # open http://127.0.0.1:3000
+```
+
+Wait for the Sentinel badge to read **guarding**, then press **Run Attack Drill**. In a run on 2026-12-13 the demo bus gave 764 scored frames with 0 false alarms, and the drill's 7 frames (five from an unknown ID, one length change, one spoofed byte) were all flagged.
 
 ## Why QNX for this driver
 

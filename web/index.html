@@ -120,9 +120,13 @@
             </div>
           </div>
           <div class="panel-body">
-            <p style="margin:0 0 8px;color:var(--text-dim);">Learns each RX identifier's period, DLCs, byte envelope and rolling counters from live QNX traffic, then flags unknown IDs, floods, DLC changes, payload drift and counter jumps. Runs in this browser on frames read from <code>/dev/can*</code>; no cloud, no key.</p>
+            <ol class="ids-steps">
+              <li><strong>Learn</strong> what each received CAN ID normally does: how often it arrives, its lengths, its byte ranges and its rolling counters.</li>
+              <li><strong>Guard</strong> every new frame against that baseline, right here in the browser. No cloud, no key.</li>
+              <li><strong>Explain</strong> each alert in plain words: unknown ID, flood, length change, payload drift or counter jump.</li>
+            </ol>
             <div class="lat-kpis">
-              <div class="lat-kpi"><span>IDs learned</span><strong id="ids-tracked">0</strong></div>
+              <div class="lat-kpi"><span>IDs seen</span><strong id="ids-tracked">0</strong></div>
               <div class="lat-kpi"><span>Frames scored</span><strong id="ids-scored">0</strong></div>
               <div class="lat-kpi"><span>Flagged</span><strong id="ids-flagged">0</strong></div>
             </div>
