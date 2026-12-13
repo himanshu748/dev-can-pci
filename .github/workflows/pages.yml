@@ -28,6 +28,7 @@ jobs:
           cp -r web/* _site/
           cp _site/index.html _site/analyzer.html
           cp _site/evidence.html _site/index.html
+          sed -i 's/href="index\.html"/href="analyzer.html"/g' _site/index.html _site/evidence.html
           cp docs/media/ironbus-walkthrough.mp4 _site/docs/media/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
