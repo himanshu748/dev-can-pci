@@ -112,9 +112,26 @@ for (const [name, make] of Object.entries(ATTACKS)) {
   scorecard[name] = { attack_frames: a.frames, detected: a.detected, detection_rate: Number(rate.toFixed(3)), false_positives: r.fp, collateral_alerts: r.collateral, first_alert: r.summary.alerts[0]?.reasons[0]?.text };
 }
 
-// 3. TX frames are never judged, learning returns null, reset clears state.
+// 3. A slow ECU whose first frame comes after learnFrames is reached is still learned, because
+//    learning also has to cover learnMinMs of bus time. Without that minimum it would be flagged forever.
 {
-  const s = new Sentinel({ learnFrames: 1 });
+  const slow = [];
+  for (let t = 1200; t < 10000; t += 1500) {
+    slow.push({ ch: 0, dir: 'rx', id: '0x5f0', id_num: 0x5f0, eff: false, rtr: false, dlc: 2, data: '0A00', timestamp_ns: Math.round(t * 1e6), attack: null });
+  }
+  const frames = inject(normalTraffic(10000, 5), slow);
+  const firstSlow = frames.findIndex((f) => f.id_num === 0x5f0);
+  assert.ok(firstSlow > 200, 'slow ECU must first appear after 200 frames for this test to mean anything');
+  const withMin = run(frames, { learnFrames: 200 });
+  assert.equal(withMin.fp, 0, `late slow ECU flagged: ${JSON.stringify(withMin.summary.alerts.slice(0, 2))}`);
+  const withoutMin = run(frames, { learnFrames: 200, learnMinMs: 0 });
+  assert.ok(withoutMin.fp > 0, 'expected the frame-count-only window to miss the slow ECU');
+  scorecard.late_slow_ecu = { first_frame_index: firstSlow, false_positives: withMin.fp, false_positives_without_time_window: withoutMin.fp };
+}
+
+// 4. TX frames are never judged, learning returns null, reset clears state.
+{
+  const s = new Sentinel({ learnFrames: 1, learnMinMs: 0 });
   assert.equal(s.observe({ ch: 0, dir: 'tx', id: '0x1', id_num: 1, dlc: 0, data: '', timestamp_ns: 1 }), null);
   assert.equal(s.observe({ ch: 0, dir: 'rx', id: '0x1', id_num: 1, dlc: 0, data: '', timestamp_ns: 1 }), null);
   assert.equal(s.learning, false);

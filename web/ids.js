@@ -4,6 +4,8 @@
 //   - inter-arrival period: Welford mean and variance of the gap between frames of one ID
 //   - DLC set: which data lengths that ID has used
 //   - payload envelope: per-byte min/max and which bytes stayed constant
+// Learning lasts for learnFrames frames and at least learnMinMs of bus time. An ID that first
+// appears after that is reported as unknown_id, so the window should cover the slowest ECU's period.
 // After the learning window it scores every frame and raises explainable alerts:
 //   unknown_id   an ID never seen while learning (injection / spoofed ECU)
 //   flood        frames of one ID arriving far faster than learned (DoS / injection)
@@ -19,6 +21,7 @@
 
   const DEFAULTS = {
     learnFrames: 200,     // frames observed before scoring starts
+    learnMinMs: 2000,     // and at least this much bus time, so slower ECUs get seen while learning
     minPeriodSamples: 5,  // gaps per ID needed before period scoring
     floodRatio: 0.25,     // gap below this fraction of the learned mean is a flood
     floodMinZ: 4,         // and also this many standard deviations below the mean
@@ -52,13 +55,20 @@
     reset() {
       this.ids = new Map();
       this.seen = 0;
+      this.firstTs = null;
+      this.lastTs = null;
       this.alerts = [];
       this.scored = 0;
       this.flagged = 0;
     }
 
+    // Bus time covered so far, in milliseconds (from frame timestamps, not the wall clock).
+    get learnedMs() {
+      return this.firstTs === null ? 0 : (this.lastTs - this.firstTs) / 1e6;
+    }
+
     get learning() {
-      return this.seen < this.opts.learnFrames;
+      return this.seen < this.opts.learnFrames || this.learnedMs < this.opts.learnMinMs;
     }
 
     _profile(k) {
@@ -138,6 +148,9 @@
     observe(f) {
       if (!f || f.dir === 'tx') return null; // only judge traffic the bus delivered to us
       const k = key(f);
+      const ts = Number(f.timestamp_ns);
+      if (this.firstTs === null) this.firstTs = ts;
+      if (this.lastTs === null || ts > this.lastTs) this.lastTs = ts;
       const wasLearning = this.learning;
       const p = this._profile(k);
       const gap = p.lastTs === null ? null : Number(f.timestamp_ns) - p.lastTs;
@@ -166,6 +179,8 @@
         learning: this.learning,
         learned_frames: Math.min(this.seen, this.opts.learnFrames),
         learn_target: this.opts.learnFrames,
+        learned_ms: Math.min(Math.round(this.learnedMs), this.opts.learnMinMs),
+        learn_ms_target: this.opts.learnMinMs,
         ids_tracked: this.ids.size,
         scored: this.scored,
         flagged: this.flagged,

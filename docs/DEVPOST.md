@@ -26,7 +26,7 @@ IronBus (`dev-can-pci`) ships a complete hardware-driver stack for QNX OS 8.0 x8
 
 ## Intrusion detection on top of the driver
 
-A driver that delivers frames is table stakes; knowing which frames should not be there is what a vehicle actually needs. IronBus Sentinel is an unsupervised detector in the web analyzer that learns normal traffic per identifier (period, DLCs, byte envelope, rolling counters) and scores every frame received through `/dev/can*`. It explains each alert, for example "byte 3 of ID 0x217 was always 0x51, now 0x00". On a seeded synthetic bus it caught all 85 injected, flooded, spoofed and fuzzed frames with zero false alarms on 1,259 clean frames, and the **Run Attack Drill** button replays those attacks through the real QNX interrupt path.
+A driver that delivers frames is table stakes; knowing which frames should not be there is what a vehicle actually needs. IronBus Sentinel is an unsupervised detector in the web analyzer that learns normal traffic per identifier (period, DLCs, byte envelope, rolling counters) and scores every frame received through `/dev/can*`. It explains each alert, for example "byte 3 of ID 0x217 was always 0x51, now 0x00". On a seeded synthetic bus it caught all 85 injected, flooded, spoofed and fuzzed frames with zero false alarms on 1,259 clean frames, and the **Run Attack Drill** button is built to send the same kinds of attack through the driver on a QNX guest. Sentinel and the drill have so far run against the mock gateway and those tests, not yet on a QNX guest.
 
 ## How we built it
 
@@ -76,7 +76,7 @@ AI coding tools assisted development: most commits came from Devin (Cognition) s
 | Technological Implementation | [`dev_can_pci.c`](../qnx/dev_can_pci.c) discovers PCI devices, maps BARs, handles IRQ pulses, and publishes `/dev/can*`. The historical MIOe-3680 capture shows the target chain, and the host suite also covers emulated Kvaser IRQ gating. |
 | Design | The CLI, Node analyzer, offline evidence viewer, and [driver codelab](codelab-qnx-pci-driver.md) let reviewers move from a received frame to its register and driver path. |
 | Potential Impact | Teams learning or developing QNX CAN drivers can exercise PCI discovery, receive filtering, and Bus-Off recovery in stock QEMU before acquiring hardware. Emulator timings are not hardware benchmarks. |
-| Innovation & AI Creativity | IronBus Sentinel learns each CAN ID's period, DLCs, byte envelope and rolling counters from live QNX traffic, then flags injection, floods, spoofing and fuzzing with plain-language reasons: 85/85 attack frames caught and 0 false alarms on 1,259 clean frames in the seeded test bus ([scorecard](https://github.com/himanshu748/dev-can-pci/blob/main/evidence/ids-scorecard.json)). The attack drill pushes those attacks through the real QNX PCI interrupt path. |
+| Innovation & AI Creativity | IronBus Sentinel learns each CAN ID's period, DLCs, byte envelope and rolling counters from received traffic, then flags injection, floods, spoofing and fuzzing with plain-language reasons: 85/85 attack frames caught and 0 false alarms on 1,259 clean frames in the seeded test bus ([scorecard](https://github.com/himanshu748/dev-can-pci/blob/main/evidence/ids-scorecard.json)). The attack drill is built to send them through the QNX driver; it has run against the mock gateway so far. |
 
 | Artifact | What it verifies | Scope / Status |
 |---|---|---|

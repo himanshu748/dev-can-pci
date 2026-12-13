@@ -76,7 +76,7 @@ Raw frames are only half the story on a vehicle bus: you also want to know when 
 | Rolling counters (step and wrap width) | **Counter jump**: a counter out of sequence, a classic spoofing tell |
 | Which IDs exist at all | **Unknown ID**: injection from a node that never spoke before |
 
-No labels, no cloud, no API key: it learns in the browser from frames the QNX driver delivered through `/dev/can*`, and every alert says why in plain words. The **Run Attack Drill** button transmits on `can0` so injected and spoofed frames cross the emulated bus and come back through the real QNX interrupt path on `can1`.
+No labels, no cloud, no API key: it learns in the browser from the frames the analyzer receives from `can_gateway`, and every alert says why in plain words. Learning lasts 200 frames and at least 2 s of bus time (`learnMinMs`); an ID that first appears after that is reported as unknown, so raise `learnMinMs` if an ECU sends less often. Pausing the frame stream only freezes the table: Sentinel keeps scoring. The **Run Attack Drill** button transmits on `can0` so that, on a QNX guest, the injected and spoofed frames cross the emulated bus and come back on `can1` through the driver's interrupt path. So far Sentinel and the drill have run against the mock gateway and the tests below, not yet on a QNX guest.
 
 Measured on a seeded synthetic bus of four periodic ECUs with ±5% jitter and counters ([`scripts/test-ids.mjs`](scripts/test-ids.mjs), scorecard in [`evidence/ids-scorecard.json`](evidence/ids-scorecard.json)):
 
@@ -87,6 +87,7 @@ Measured on a seeded synthetic bus of four periodic ECUs with ±5% jitter and co
 | Flood of a legitimate ID | 40 | 40 | 0 |
 | Spoofed body-status frame | 10 | 10 | 0 |
 | Fuzzing (random DLC and payload) | 15 | 15 | 0 |
+| Slow ECU (1.5 s period) first seen after 200 frames | 0 | n/a | 0 (27 without the 2 s minimum) |
 
 Genuine frames that land right next to an attack frame on the same ID can also be flagged, because the pair together breaks the learned period; the scorecard counts those separately as `collateral_alerts`.
 

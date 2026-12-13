@@ -34,5 +34,10 @@
     "false_positives": 0,
     "collateral_alerts": 0,
     "first_alert": "ID 0x3e9 used DLC 1; learned DLCs: 6"
+  },
+  "late_slow_ecu": {
+    "first_frame_index": 216,
+    "false_positives": 0,
+    "false_positives_without_time_window": 27
   }
 }

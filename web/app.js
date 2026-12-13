@@ -56,6 +56,7 @@
     frames: [],
     lastSeq: 0,
     streamPaused: false,
+    heldFrames: [],
     pollMs: 500,
     pollTimer: null,
     inFlight: false,
@@ -396,7 +397,9 @@
   function renderSentinel() {
     if (!sentinel) return;
     const sum = sentinel.summary();
-    $('ids-state').textContent = sum.learning ? `learning ${sum.learned_frames}/${sum.learn_target}` : 'guarding';
+    $('ids-state').textContent = sum.learning
+      ? `learning ${sum.learned_frames}/${sum.learn_target} frames, ${(sum.learned_ms / 1000).toFixed(1)}/${(sum.learn_ms_target / 1000).toFixed(1)} s`
+      : 'guarding';
     $('ids-state').className = `badge ${sum.learning ? 'badge-sff' : 'badge-rx'}`;
     $('ids-tracked').textContent = String(sum.ids_tracked);
     $('ids-scored').textContent = String(sum.scored);
@@ -423,6 +426,7 @@
       apiFetch(`/api/tx?${new URLSearchParams({ ch: '0', id, eff: '0', rtr: '0', dlc: String(data.length / 2), data })}`, { method: 'POST' });
     if (sentinel.learning) {
       sentinel.opts.learnFrames = Math.min(sentinel.opts.learnFrames, sentinel.seen + 30);
+      sentinel.opts.learnMinMs = 0; // the drill teaches one known ID, so skip the bus-time minimum
       for (let i = 0; i < 30; i++) await send('217', '00CAFE51');
       await pollOnce();
     }
@@ -430,6 +434,16 @@
     await send('217', '00CA'); // DLC change on a known ID
     await send('217', '00CAFE00'); // spoofed constant byte
     await pollOnce();
+  }
+
+  function flushHeldFrames() {
+    if (state.heldFrames.length === 0) return;
+    state.frames.push(...state.heldFrames);
+    state.heldFrames = [];
+    if (state.frames.length > 500) {
+      state.frames = state.frames.slice(-500);
+    }
+    renderFrameStream();
   }
 
   function renderFrameStream() {
@@ -639,24 +653,22 @@
       const fltChIdx = Number($('flt-ch').value || 0);
       renderFilterBytes(channels[fltChIdx] || channels[0] || null);
 
-      if (!state.streamPaused) {
-        const fRes = await apiFetch(`/api/frames?since=${state.lastSeq}&limit=128`);
-        if (fRes.ok && fRes.data?.ok) {
-          if (typeof fRes.data.latest_seq === 'number') {
-            if (fRes.data.latest_seq < state.lastSeq) {
-              state.frames = [];
-            }
-            state.lastSeq = fRes.data.latest_seq;
+      // Frames are always fetched so Sentinel keeps guarding; Pause only freezes the stream table.
+      const fRes = await apiFetch(`/api/frames?since=${state.lastSeq}&limit=128`);
+      if (fRes.ok && fRes.data?.ok) {
+        if (typeof fRes.data.latest_seq === 'number') {
+          if (fRes.data.latest_seq < state.lastSeq) {
+            state.frames = [];
+            state.heldFrames = [];
           }
-          if (Array.isArray(fRes.data.frames) && fRes.data.frames.length > 0) {
-            state.frames.push(...fRes.data.frames);
-            for (const fr of fRes.data.frames) sentinel?.observe(fr);
-            renderSentinel();
-            if (state.frames.length > 500) {
-              state.frames = state.frames.slice(-500);
-            }
-            renderFrameStream();
-          }
+          state.lastSeq = fRes.data.latest_seq;
+        }
+        if (Array.isArray(fRes.data.frames) && fRes.data.frames.length > 0) {
+          for (const fr of fRes.data.frames) sentinel?.observe(fr);
+          renderSentinel();
+          state.heldFrames.push(...fRes.data.frames);
+          if (!state.streamPaused) flushHeldFrames();
+          else if (state.heldFrames.length > 500) state.heldFrames = state.heldFrames.slice(-500);
         }
       }
 
@@ -704,6 +716,7 @@
     $('btn-reset-stats').addEventListener('click', async () => {
       const r = await apiFetch('/api/reset-stats?ch=all', { method: 'POST' });
       state.frames = [];
+      state.heldFrames = [];
       state.lastSeq = 0;
       renderFrameStream();
       addReceipt('POST /api/reset-stats?ch=all', r.data?.ok, r.data);
@@ -716,10 +729,12 @@
     $('btn-stream-pause').addEventListener('click', () => {
       state.streamPaused = !state.streamPaused;
       $('btn-stream-pause').textContent = state.streamPaused ? 'Resume' : 'Pause';
+      if (!state.streamPaused) flushHeldFrames();
     });
 
     $('btn-stream-clear').addEventListener('click', () => {
       state.frames = [];
+      state.heldFrames = [];
       renderFrameStream();
     });
 
