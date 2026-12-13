@@ -41,7 +41,7 @@ During the November 2–December 15, 2026 submission period, the [November 30 im
 
 - **QNX Version, Target, and Toolchain:** QNX OS 8.0 (`QNX SDP 8.0`), target `x86_64` in stock `qemu-system-x86_64`, compiled with `qcc -Vgcc_ntox86_64` (`-lpci`, `-lsocket`) and packaged with `mkqnximage`.
 - **Native QNX 8.0 APIs Exercised in `qnx/dev_can_pci.c`:** `pci_device_find()`, `pci_device_attach()` with `pci_attachFlags_EXCLUSIVE_OWNER`, `pci_device_read_ba()`, `pci_device_read_irq()`, `pci_device_read_cmd()`, `pci_device_write_cmd()`, `ThreadCtl(_NTO_TCTL_IO_LEVEL, ...)`, `mmap_device_io()`, `mmap_device_memory()`, `InterruptAttachEvent()`, `SIGEV_PULSE_INIT()`, `ChannelCreate(_NTO_CHF_PRIVATE)`, `ConnectAttach()`, `MsgReceivePulse()`, `InterruptUnmask()`, `resmgr_attach()`, `iofunc_*`, `iofunc_notify_trigger()`, `MsgReply()`, and `devctl()`.
-- **Verification:** The [host suites](../README.md#quick-host-verification-macos--linux-no-qnx-sdp-needed) exercise the portable driver core, web proxy, and verifier against test doubles. The separately archived guest capture ([`evidence/run-2026-12-05.json`](../evidence/run-2026-12-05.json)) passed **7/7** on QNX 8.0.0 `x86pc` with a MIOe-3680 on QEMU 10.0.13 (`pc-i440fx-6.2`): exact acceptance-filter pass/drop, 100/100 frames, median IRQ wake latency 339 µs, and Bus-Off recovery in 425 µs. These are measurements from one emulated guest, not hardware benchmarks or a rerun of the updated verifier.
+- **Verification:** The [host suites](../README.md#quick-host-verification-macos--linux-no-qnx-sdp-needed) exercise the portable driver core, web proxy, and verifier against test doubles. The current verifier passed **7/7** on fresh QNX OS 8.0.0 `x86pc` guests on 2026-12-08, run in QEMU 10.0.13 (`pc-i440fx-6.2`) under software emulation: once with a MIOe-3680 ([`evidence/run-2026-12-08.json`](../evidence/run-2026-12-08.json): 100/100 burst frames, IRQ wake p50 83 µs / p99 358 µs over 102 samples, Bus-Off recovery 63 µs) and once with two Kvaser PCICANx cards ([`evidence/run-2026-12-08-kvaser.json`](../evidence/run-2026-12-08-kvaser.json): 100/100 frames, Bus-Off recovery 66 µs). The earlier 2026-12-05 MIOe capture ([`evidence/run-2026-12-05.json`](../evidence/run-2026-12-05.json), also 7/7) is the one embedded in `web/evidence.html`. These are emulator measurements, not hardware benchmarks.
 
 ## Build and run (QNX version, target, toolchain)
 
@@ -73,7 +73,7 @@ AI coding tools assisted development: most commits came from Devin (Cognition) s
 
 | [Equally weighted criterion](https://qnx.devpost.com/rules) | What to review |
 | --- | --- |
-| Technological Implementation | [`dev_can_pci.c`](../qnx/dev_can_pci.c) discovers PCI devices, maps BARs, handles IRQ pulses, and publishes `/dev/can*`. The historical MIOe-3680 capture shows the target chain, and the host suite also covers emulated Kvaser IRQ gating. |
+| Technological Implementation | [`dev_can_pci.c`](../qnx/dev_can_pci.c) discovers PCI devices, maps BARs, handles IRQ pulses, and publishes `/dev/can*`. The 2026-12-08 captures passed 7/7 on both stock QEMU cards (MIOe-3680 and Kvaser PCICANx) with the current verifier. |
 | Design | The CLI, Node analyzer, offline evidence viewer, and [driver codelab](codelab-qnx-pci-driver.md) let reviewers move from a received frame to its register and driver path. |
 | Potential Impact | Teams learning or developing QNX CAN drivers can exercise PCI discovery, receive filtering, and Bus-Off recovery in stock QEMU before acquiring hardware. Emulator timings are not hardware benchmarks. |
 | Innovation & AI Creativity | IronBus Sentinel learns each CAN ID's period, DLCs, byte envelope and rolling counters from received traffic, then flags injection, floods, spoofing and fuzzing with plain-language reasons: 85/85 attack frames caught and 0 false alarms on 1,259 clean frames in the seeded test bus ([scorecard](https://github.com/himanshu748/dev-can-pci/blob/main/evidence/ids-scorecard.json)). The attack drill is built to send them through the QNX driver; it has run against the mock gateway so far. |
@@ -81,9 +81,11 @@ AI coding tools assisted development: most commits came from Devin (Cognition) s
 | Artifact | What it verifies | Scope / Status |
 |---|---|---|
 | `make -C qnx test` (`qnx/test/test_pcican.c`) | Bitrate validation, boundary `EINVAL` rejections, dual MIOe-3680 SFF/EFF/RTR round-trip (stride 4), SJA1000 SFF/EFF acceptance filters, Kvaser S5920 bit-13 IRQ gating, listen-only `EPERM` + Bus-Off `ENETDOWN` recovery, RX ring overflow + latency percentiles, non-destructive register dump (`SJA_IR` untouched). | **Verified** on host (8/8 passing) and in `.github/workflows/ci.yml` (`cc` + `clang`, `-Wall -Wextra -Werror`). |
+| `node scripts/test-ids.mjs` | IronBus Sentinel against a seeded synthetic bus: injection, flood, spoof, fuzz, a slow ECU first seen late, and a non-counter byte drift. | **Verified** on host and in CI: 85/85 attack frames, 0 false alarms on 1,259 clean frames ([scorecard](../evidence/ids-scorecard.json)). |
 | `node scripts/test-web.mjs` | Static serving, `.mjs`/traversal protection, `/api/*` proxy, HTTP 400 `EINVAL` passthrough, offline HTTP 502 handling, `web/evidence.html` JS validity, and `scripts/embed-evidence.mjs` round-trip. | **Verified** on host and in `.github/workflows/ci.yml`. |
 | `docs/codelab-qnx-pci-driver.md` | Standalone 8-step tutorial covering stock QEMU PCI CAN hardware, `pci-tool`, `<pci/pci.h>`, BAR mapping, `InterruptAttachEvent` + `SCHED_FIFO` IST, `resmgr_attach`, host testing, and live verification. | **Verified** against exact driver source and ABI. |
 | `web/evidence.html` + `run.json` | Live QNX OS 8.0 `uname`, PCI `0x13FE:0xC302` BAR/IRQ discovery, SFF/EFF/RTR transfer, hardware acceptance filter drops, 4 `EINVAL` rejections, 100-frame burst IRQ round-trip with wake latency percentiles, and Bus-Off `ENETDOWN` refusal + recovery. | **Verified live 7/7 on 2026-12-05** with QNX SDP 8.0 on Linux x86_64; `web/evidence.html` embeds the immutable capture. |
+| `evidence/run-2026-12-08.json`, `evidence/run-2026-12-08-kvaser.json` | The same 7 checks with the hardened verifier (PR #2) on fresh guests, one per stock QEMU card type, with the serial boot consoles alongside. | **Verified live 7/7 on 2026-12-08** for both MIOe-3680 and Kvaser PCICANx (software emulation, no KVM). |
 
 ## Challenges
 
@@ -119,11 +121,24 @@ Every real hardware catch below was verified directly against upstream QEMU `hw/
 ## Links
 
 - **Public Repository:** https://github.com/himanshu748/dev-can-pci
+- **Judge proof:** https://github.com/himanshu748/dev-can-pci/blob/main/PROOF.md
 - **Codelab:** https://github.com/himanshu748/dev-can-pci/blob/main/docs/codelab-qnx-pci-driver.md
 - **Offline Evidence Report:** https://github.com/himanshu748/dev-can-pci/blob/main/web/evidence.html (Verified live QNX 8.0 capture, 7/7 checks)
 - **Demo Video (YouTube, 1:02):** https://youtu.be/pHiZ1Pk3DxY
+- **Walkthrough with Sentinel (1:56, ready for YouTube):** https://github.com/himanshu748/dev-can-pci/blob/main/docs/media/ironbus-walkthrough.mp4
 
-## Video chapters
+## Walkthrough chapters (`docs/media/ironbus-walkthrough.mp4`, 1:56)
+
+| Time | What is shown |
+|---|---|
+| 0:00 - 0:20 | IronBus title, then how a frame reaches a program on QNX 8.0: `pci-server`, BAR mapping, IRQ pulse to the `SCHED_FIFO` 55 thread, `/dev/can*`. |
+| 0:20 - 0:30 | Real serial boot log of the QNX OS 8.0.0 guest for the 2026-12-08 run. |
+| 0:30 - 1:00 | `verify-qnx.sh` capture in the offline evidence viewer: 7/7 checks, filter drops, burst IRQ latency, `EINVAL` refusals, `ENETDOWN` during Bus-Off and the 63 µs recovery. |
+| 1:00 - 1:08 | Summary of what both 2026-12-08 QNX guests reported (MIOe-3680 and Kvaser, 7/7 each). |
+| 1:08 - 1:40 | IronBus Sentinel in the analyzer on the synthetic demo bus, labelled `NON-QNX (DEMO)`: learning, guarding, then the attack drill with each alert explained. |
+| 1:40 - 1:56 | Seeded-bus scorecard from CI (85/85 caught, 0 false alarms on 1,259 clean frames) and links. |
+
+## Video chapters (YouTube demo, 1:02)
 
 | Time | What is shown |
 |---|---|
