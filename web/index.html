@@ -109,6 +109,27 @@
           </div>
         </section>
 
+        <!-- IronBus Sentinel: learned CAN intrusion detector -->
+        <section class="panel" aria-labelledby="ids-heading">
+          <div class="panel-head">
+            <h2 id="ids-heading" class="panel-title">IronBus Sentinel: Learned CAN Intrusion Detector</h2>
+            <div class="toolbar">
+              <span id="ids-state" class="badge badge-sff">learning 0/200</span>
+              <button id="btn-ids-drill" class="btn btn-sm btn-amber" type="button">Run Attack Drill</button>
+              <button id="btn-ids-reset" class="btn btn-sm" type="button">Relearn</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <p style="margin:0 0 8px;color:var(--text-dim);">Learns each RX identifier's period, DLCs, byte envelope and rolling counters from live QNX traffic, then flags unknown IDs, floods, DLC changes, payload drift and counter jumps. Runs in this browser on frames read from <code>/dev/can*</code>; no cloud, no key.</p>
+            <div class="lat-kpis">
+              <div class="lat-kpi"><span>IDs learned</span><strong id="ids-tracked">0</strong></div>
+              <div class="lat-kpi"><span>Frames scored</span><strong id="ids-scored">0</strong></div>
+              <div class="lat-kpi"><span>Flagged</span><strong id="ids-flagged">0</strong></div>
+            </div>
+            <ul id="ids-alerts" class="ids-alerts" aria-live="polite"><li class="empty-row">No alerts. Let normal traffic run, then try the attack drill.</li></ul>
+          </div>
+        </section>
+
         <!-- Frame Composer -->
         <section class="panel" aria-labelledby="composer-heading">
           <div class="panel-head">
@@ -305,6 +326,7 @@
     <span><a href="evidence.html">Offline Evidence Viewer</a></span>
   </footer>
 
+  <script src="ids.js" defer></script>
   <script src="app.js" defer></script>
 </body>
 </html>

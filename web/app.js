@@ -56,6 +56,7 @@
     frames: [],
     lastSeq: 0,
     streamPaused: false,
+    heldFrames: [],
     pollMs: 500,
     pollTimer: null,
     inFlight: false,
@@ -133,6 +134,7 @@
       'btn-busoff-inject',
       'btn-busoff-recover',
       'btn-regs-refresh',
+      'btn-ids-drill',
     ];
     for (const id of ids) {
       const el = $(id);
@@ -389,6 +391,61 @@
       .join('');
   }
 
+  // IronBus Sentinel (web/ids.js): learned intrusion detection over received frames.
+  const sentinel = typeof IronBusSentinel !== 'undefined' ? new IronBusSentinel.Sentinel() : null;
+
+  function renderSentinel() {
+    if (!sentinel) return;
+    const sum = sentinel.summary();
+    $('ids-state').textContent = sum.learning
+      ? `learning ${sum.learned_frames}/${sum.learn_target} frames, ${(sum.learned_ms / 1000).toFixed(1)}/${(sum.learn_ms_target / 1000).toFixed(1)} s`
+      : 'guarding';
+    $('ids-state').className = `badge ${sum.learning ? 'badge-sff' : 'badge-rx'}`;
+    $('ids-tracked').textContent = String(sum.ids_tracked);
+    $('ids-scored').textContent = String(sum.scored);
+    $('ids-flagged').textContent = String(sum.flagged);
+    const list = $('ids-alerts');
+    if (sum.alerts.length === 0) {
+      list.innerHTML = sum.learning
+        ? '<li class="empty-row">Learning normal traffic. Keep frames flowing (burst test or composer).</li>'
+        : '<li class="empty-row">No alerts. Traffic matches the learned baseline.</li>';
+      return;
+    }
+    list.innerHTML = sum.alerts
+      .slice(-40)
+      .reverse()
+      .map((a) => `<li class="${a.score >= 3 ? 'sev-high' : ''}">#${esc(a.gw_seq)} can${esc(a.ch)} ${esc(a.id)} score ${esc(a.score)}: ${a.reasons.map((r) => esc(r.text)).join('; ')}</li>`)
+      .join('');
+  }
+
+  // Attack drill: transmit on can0 so the frames cross the emulated bus and come back as RX on can1
+  // through the real QNX interrupt path. Learns from a short normal pattern first if needed.
+  async function runAttackDrill() {
+    if (!sentinel) return;
+    const send = (id, data) =>
+      apiFetch(`/api/tx?${new URLSearchParams({ ch: '0', id, eff: '0', rtr: '0', dlc: String(data.length / 2), data })}`, { method: 'POST' });
+    if (sentinel.learning) {
+      sentinel.opts.learnFrames = Math.min(sentinel.opts.learnFrames, sentinel.seen + 30);
+      sentinel.opts.learnMinMs = 0; // the drill teaches one known ID, so skip the bus-time minimum
+      for (let i = 0; i < 30; i++) await send('217', '00CAFE51');
+      await pollOnce();
+    }
+    for (let i = 0; i < 5; i++) await send('666', 'DEADBEEF00000000'); // unknown ID injection
+    await send('217', '00CA'); // DLC change on a known ID
+    await send('217', '00CAFE00'); // spoofed constant byte
+    await pollOnce();
+  }
+
+  function flushHeldFrames() {
+    if (state.heldFrames.length === 0) return;
+    state.frames.push(...state.heldFrames);
+    state.heldFrames = [];
+    if (state.frames.length > 500) {
+      state.frames = state.frames.slice(-500);
+    }
+    renderFrameStream();
+  }
+
   function renderFrameStream() {
     const tbody = $('stream-tbody');
     const chFilter = $('stream-ch-filter').value;
@@ -596,22 +653,22 @@
       const fltChIdx = Number($('flt-ch').value || 0);
       renderFilterBytes(channels[fltChIdx] || channels[0] || null);
 
-      if (!state.streamPaused) {
-        const fRes = await apiFetch(`/api/frames?since=${state.lastSeq}&limit=128`);
-        if (fRes.ok && fRes.data?.ok) {
-          if (typeof fRes.data.latest_seq === 'number') {
-            if (fRes.data.latest_seq < state.lastSeq) {
-              state.frames = [];
-            }
-            state.lastSeq = fRes.data.latest_seq;
+      // Frames are always fetched so Sentinel keeps guarding; Pause only freezes the stream table.
+      const fRes = await apiFetch(`/api/frames?since=${state.lastSeq}&limit=128`);
+      if (fRes.ok && fRes.data?.ok) {
+        if (typeof fRes.data.latest_seq === 'number') {
+          if (fRes.data.latest_seq < state.lastSeq) {
+            state.frames = [];
+            state.heldFrames = [];
           }
-          if (Array.isArray(fRes.data.frames) && fRes.data.frames.length > 0) {
-            state.frames.push(...fRes.data.frames);
-            if (state.frames.length > 500) {
-              state.frames = state.frames.slice(-500);
-            }
-            renderFrameStream();
-          }
+          state.lastSeq = fRes.data.latest_seq;
+        }
+        if (Array.isArray(fRes.data.frames) && fRes.data.frames.length > 0) {
+          for (const fr of fRes.data.frames) sentinel?.observe(fr);
+          renderSentinel();
+          state.heldFrames.push(...fRes.data.frames);
+          if (!state.streamPaused) flushHeldFrames();
+          else if (state.heldFrames.length > 500) state.heldFrames = state.heldFrames.slice(-500);
         }
       }
 
@@ -659,6 +716,7 @@
     $('btn-reset-stats').addEventListener('click', async () => {
       const r = await apiFetch('/api/reset-stats?ch=all', { method: 'POST' });
       state.frames = [];
+      state.heldFrames = [];
       state.lastSeq = 0;
       renderFrameStream();
       addReceipt('POST /api/reset-stats?ch=all', r.data?.ok, r.data);
@@ -671,10 +729,12 @@
     $('btn-stream-pause').addEventListener('click', () => {
       state.streamPaused = !state.streamPaused;
       $('btn-stream-pause').textContent = state.streamPaused ? 'Resume' : 'Pause';
+      if (!state.streamPaused) flushHeldFrames();
     });
 
     $('btn-stream-clear').addEventListener('click', () => {
       state.frames = [];
+      state.heldFrames = [];
       renderFrameStream();
     });
 
@@ -734,6 +794,12 @@
         }
       });
     });
+
+    $('btn-ids-reset').addEventListener('click', () => {
+      sentinel?.reset();
+      renderSentinel();
+    });
+    $('btn-ids-drill').addEventListener('click', () => runAttackDrill());
 
     $('tx-form').addEventListener('submit', async (e) => {
       e.preventDefault();

@@ -28,6 +28,9 @@ jobs:
       - name: Run web analyzer proxy and offline evidence tests
         run: node scripts/test-web.mjs
 
+      - name: Run IronBus Sentinel intrusion-detection tests
+        run: node scripts/test-ids.mjs
+
       - name: Verify shell script syntax
         run: |
           for s in scripts/*.sh; do
